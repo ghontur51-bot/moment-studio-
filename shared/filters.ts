@@ -1,4 +1,4 @@
-import { FilterCategory, FilterDefinition, FilterId } from './types';
+import { AnyFilterId, ColorFilterId, FilterCategory, FilterDefinition, FilterId } from './types';
 
 export const FILTER_CATEGORIES: Array<{
   id: FilterCategory;
@@ -26,7 +26,22 @@ export const FILTER_CATEGORIES: Array<{
   },
 ];
 
-export const CAMERA_FILTERS: FilterDefinition[] = [
+export const COLOR_BOOTH_CATEGORIES: Array<{
+  id: FilterCategory;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    id: 'color',
+    label: 'Color Film',
+    shortLabel: 'Color',
+    description: 'Twelve editorial pastel, warm Portra, golden-hour, and Kodak colour treatments.',
+  },
+  ...FILTER_CATEGORIES,
+];
+
+export const CAMERA_FILTERS: FilterDefinition<FilterId>[] = [
   // =========================================================================
   // CATEGORY 1 — SIGNATURE LOOKS (01–03)
   // =========================================================================
@@ -588,19 +603,564 @@ export const CAMERA_FILTERS: FilterDefinition[] = [
 
 export const DEFAULT_FILTER_ID: FilterId = 'silver-romance';
 
-export const FILTER_MAP: Record<FilterId, FilterDefinition> = CAMERA_FILTERS.reduce(
+export const COLOR_CAMERA_FILTERS: FilterDefinition<ColorFilterId>[] = [
+  {
+    id: 'soft-portra',
+    numberLabel: 'C01',
+    name: 'Soft Portra',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Creamy Wedding Skin',
+    description:
+      'Editorial Portra 400 pastel tones with creamy warm skin rendering, gentle lifted shadows, and soft airy highlights.',
+    cssParams: {
+      brightness: 1.06,
+      contrast: 0.96,
+      saturate: 1.08,
+      sepia: 0.1,
+      grayscale: 0,
+      hueRotateDeg: -4,
+    },
+    optical: {
+      brightness: 1.06,
+      contrast: 0.96,
+      blackLift: 0.05,
+      highlightLift: 0.09,
+      gamma: 1.08,
+      highlightBloom: 0.24,
+      softFocusPx: 0.45,
+      filmGrain: 0.08,
+      backlightGlowOpacity: 0.14,
+      flashSpotOpacity: 0,
+      bokehLightOpacity: 0.08,
+      hazeOpacity: 0.07,
+      vignetteOpacity: 0.08,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: 0.12,
+      tintMagenta: 0.05,
+      saturation: 1.08,
+      shadowRgb: [28, 22, 20],
+      highlightRgb: [255, 246, 236],
+    },
+    overlayRgba: 'rgba(255, 238, 222, 0.08)',
+    vignetteOpacity: 0.08,
+  },
+  {
+    id: 'golden-hour',
+    numberLabel: 'C02',
+    name: 'Golden Hour',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Sunlit Amber Glow',
+    description:
+      'Sun-drenched honeyed backlight, warm amber highlights, rich romantic warmth, and luminous golden skin.',
+    cssParams: {
+      brightness: 1.05,
+      contrast: 1.08,
+      saturate: 1.24,
+      sepia: 0.18,
+      grayscale: 0,
+      hueRotateDeg: -8,
+    },
+    optical: {
+      brightness: 1.05,
+      contrast: 1.08,
+      blackLift: 0.03,
+      highlightLift: 0.11,
+      gamma: 1.04,
+      highlightBloom: 0.4,
+      softFocusPx: 0.55,
+      filmGrain: 0.07,
+      backlightGlowOpacity: 0.34,
+      flashSpotOpacity: 0,
+      bokehLightOpacity: 0.14,
+      hazeOpacity: 0.06,
+      vignetteOpacity: 0.16,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: 0.24,
+      tintMagenta: 0.04,
+      saturation: 1.22,
+      shadowRgb: [32, 20, 14],
+      highlightRgb: [255, 236, 198],
+    },
+    overlayRgba: 'rgba(255, 204, 138, 0.11)',
+    vignetteOpacity: 0.16,
+  },
+  {
+    id: 'rose-cream',
+    numberLabel: 'C03',
+    name: 'Rose Cream',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Blush Ivory Pastel',
+    description:
+      'Soft rose-ivory pastel veil with luminous wedding whites, delicate pink undertones, and silky tonal transitions.',
+    cssParams: {
+      brightness: 1.1,
+      contrast: 0.9,
+      saturate: 0.94,
+      sepia: 0.06,
+      grayscale: 0,
+      hueRotateDeg: -6,
+    },
+    optical: {
+      brightness: 1.1,
+      contrast: 0.9,
+      blackLift: 0.08,
+      highlightLift: 0.12,
+      gamma: 1.14,
+      highlightBloom: 0.36,
+      softFocusPx: 0.9,
+      filmGrain: 0.05,
+      backlightGlowOpacity: 0.18,
+      flashSpotOpacity: 0,
+      bokehLightOpacity: 0.16,
+      hazeOpacity: 0.12,
+      vignetteOpacity: 0.05,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: 0.08,
+      tintMagenta: 0.14,
+      saturation: 0.94,
+      shadowRgb: [36, 26, 30],
+      highlightRgb: [255, 240, 243],
+    },
+    overlayRgba: 'rgba(252, 224, 229, 0.12)',
+    vignetteOpacity: 0.05,
+  },
+  {
+    id: 'korean-pastel',
+    numberLabel: 'C04',
+    name: 'Korean Pastel',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Bright Milky Clarity',
+    description:
+      'High-key clean studio daylight with porcelain skin clarity, crisp pure whites, and delicate pastel color balance.',
+    cssParams: {
+      brightness: 1.14,
+      contrast: 0.93,
+      saturate: 0.96,
+      sepia: 0.02,
+      grayscale: 0,
+      hueRotateDeg: 2,
+    },
+    optical: {
+      brightness: 1.14,
+      contrast: 0.93,
+      blackLift: 0.06,
+      highlightLift: 0.15,
+      gamma: 1.18,
+      highlightBloom: 0.3,
+      softFocusPx: 0.75,
+      filmGrain: 0.03,
+      backlightGlowOpacity: 0.2,
+      flashSpotOpacity: 0.1,
+      bokehLightOpacity: 0.06,
+      hazeOpacity: 0.1,
+      vignetteOpacity: 0.03,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: -0.04,
+      tintMagenta: 0.06,
+      saturation: 0.96,
+      shadowRgb: [24, 26, 32],
+      highlightRgb: [252, 250, 255],
+    },
+    overlayRgba: 'rgba(246, 245, 255, 0.11)',
+    vignetteOpacity: 0.03,
+  },
+  {
+    id: 'mocha-film',
+    numberLabel: 'C05',
+    name: 'Mocha Film',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Warm Espresso Editorial',
+    description:
+      'Rich roasted espresso shadows, warm cream highlights, and timeless muted autumn cinema color grading.',
+    cssParams: {
+      brightness: 0.98,
+      contrast: 1.14,
+      saturate: 0.88,
+      sepia: 0.2,
+      grayscale: 0,
+      hueRotateDeg: -5,
+    },
+    optical: {
+      brightness: 0.98,
+      contrast: 1.14,
+      blackLift: 0.05,
+      highlightLift: 0.04,
+      gamma: 0.96,
+      highlightBloom: 0.16,
+      softFocusPx: 0.3,
+      filmGrain: 0.11,
+      backlightGlowOpacity: 0.08,
+      flashSpotOpacity: 0,
+      bokehLightOpacity: 0,
+      hazeOpacity: 0.04,
+      vignetteOpacity: 0.24,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: 0.18,
+      tintMagenta: 0.03,
+      saturation: 0.88,
+      shadowRgb: [38, 24, 18],
+      highlightRgb: [252, 238, 220],
+    },
+    overlayRgba: 'rgba(138, 92, 64, 0.09)',
+    vignetteOpacity: 0.24,
+  },
+  {
+    id: 'olive-vintage',
+    numberLabel: 'C06',
+    name: 'Olive Vintage',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Fuji Pro 400H Sage',
+    description:
+      'Nostalgic Fuji Pro film with soft botanical sage shadows, creamy ivory skin tones, and gentle analog texture.',
+    cssParams: {
+      brightness: 1.03,
+      contrast: 1.02,
+      saturate: 0.92,
+      sepia: 0.12,
+      grayscale: 0,
+      hueRotateDeg: 8,
+    },
+    optical: {
+      brightness: 1.03,
+      contrast: 1.02,
+      blackLift: 0.07,
+      highlightLift: 0.05,
+      gamma: 1.04,
+      highlightBloom: 0.18,
+      softFocusPx: 0.4,
+      filmGrain: 0.13,
+      backlightGlowOpacity: 0.1,
+      flashSpotOpacity: 0,
+      bokehLightOpacity: 0,
+      hazeOpacity: 0.08,
+      vignetteOpacity: 0.15,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: 0.06,
+      tintMagenta: -0.11,
+      saturation: 0.92,
+      shadowRgb: [22, 32, 24],
+      highlightRgb: [252, 248, 232],
+    },
+    overlayRgba: 'rgba(216, 228, 206, 0.1)',
+    vignetteOpacity: 0.15,
+  },
+  {
+    id: 'classic-kodak',
+    numberLabel: 'C07',
+    name: 'Classic Kodak',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Crisp True Gold',
+    description:
+      'Balanced 35mm wedding color negative with faithful natural hues, punchy midtone clarity, and subtle golden glow.',
+    cssParams: {
+      brightness: 1.03,
+      contrast: 1.15,
+      saturate: 1.22,
+      sepia: 0.06,
+      grayscale: 0,
+      hueRotateDeg: -2,
+    },
+    optical: {
+      brightness: 1.03,
+      contrast: 1.15,
+      blackLift: 0.01,
+      highlightLift: 0.07,
+      gamma: 1.0,
+      highlightBloom: 0.14,
+      softFocusPx: 0,
+      filmGrain: 0.1,
+      backlightGlowOpacity: 0.08,
+      flashSpotOpacity: 0.1,
+      bokehLightOpacity: 0,
+      hazeOpacity: 0,
+      vignetteOpacity: 0.14,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: 0.1,
+      tintMagenta: 0.02,
+      saturation: 1.22,
+      shadowRgb: [20, 18, 16],
+      highlightRgb: [255, 248, 230],
+    },
+    overlayRgba: 'rgba(255, 236, 200, 0.05)',
+    vignetteOpacity: 0.14,
+  },
+  {
+    id: 'editorial-cool',
+    numberLabel: 'C08',
+    name: 'Editorial Cool',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Nordic Daylight Slate',
+    description:
+      'Crisp modern European editorial palette with clean cool slate shadows, neutral whites, and natural color contrast.',
+    cssParams: {
+      brightness: 1.04,
+      contrast: 1.1,
+      saturate: 0.92,
+      sepia: 0,
+      grayscale: 0,
+      hueRotateDeg: 5,
+    },
+    optical: {
+      brightness: 1.04,
+      contrast: 1.1,
+      blackLift: 0.03,
+      highlightLift: 0.08,
+      gamma: 1.03,
+      highlightBloom: 0.12,
+      softFocusPx: 0.2,
+      filmGrain: 0.06,
+      backlightGlowOpacity: 0.1,
+      flashSpotOpacity: 0,
+      bokehLightOpacity: 0,
+      hazeOpacity: 0.04,
+      vignetteOpacity: 0.12,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: -0.14,
+      tintMagenta: 0.02,
+      saturation: 0.92,
+      shadowRgb: [18, 24, 34],
+      highlightRgb: [244, 248, 255],
+    },
+    overlayRgba: 'rgba(218, 232, 248, 0.09)',
+    vignetteOpacity: 0.12,
+  },
+  {
+    id: 'champagne-silk',
+    numberLabel: 'C09',
+    name: 'Champagne Silk',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Soft Pearl Halation',
+    description:
+      'Pearlescent silk softness with glowing champagne highlights, fine bridal diffusion, and gentle golden cream sheen.',
+    cssParams: {
+      brightness: 1.09,
+      contrast: 0.94,
+      saturate: 1.02,
+      sepia: 0.11,
+      grayscale: 0,
+      hueRotateDeg: -4,
+    },
+    optical: {
+      brightness: 1.09,
+      contrast: 0.94,
+      blackLift: 0.06,
+      highlightLift: 0.14,
+      gamma: 1.12,
+      highlightBloom: 0.45,
+      softFocusPx: 1.25,
+      filmGrain: 0.05,
+      backlightGlowOpacity: 0.24,
+      flashSpotOpacity: 0,
+      bokehLightOpacity: 0.22,
+      hazeOpacity: 0.11,
+      vignetteOpacity: 0.06,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: 0.14,
+      tintMagenta: 0.04,
+      saturation: 1.02,
+      shadowRgb: [28, 24, 22],
+      highlightRgb: [255, 247, 234],
+    },
+    overlayRgba: 'rgba(255, 242, 224, 0.12)',
+    vignetteOpacity: 0.06,
+  },
+  {
+    id: 'sunset-peach',
+    numberLabel: 'C10',
+    name: 'Sunset Peach',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Romantic Apricot Bokeh',
+    description:
+      'Warm apricot highlight bloom, delicate pearl bokeh orbs, and dreamy pastel evening color transition.',
+    cssParams: {
+      brightness: 1.07,
+      contrast: 0.96,
+      saturate: 1.14,
+      sepia: 0.12,
+      grayscale: 0,
+      hueRotateDeg: -9,
+    },
+    optical: {
+      brightness: 1.07,
+      contrast: 0.96,
+      blackLift: 0.06,
+      highlightLift: 0.1,
+      gamma: 1.09,
+      highlightBloom: 0.42,
+      softFocusPx: 1.1,
+      filmGrain: 0.06,
+      backlightGlowOpacity: 0.22,
+      flashSpotOpacity: 0,
+      bokehLightOpacity: 0.34,
+      hazeOpacity: 0.09,
+      vignetteOpacity: 0.1,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: 0.18,
+      tintMagenta: 0.1,
+      saturation: 1.14,
+      shadowRgb: [34, 22, 24],
+      highlightRgb: [255, 228, 212],
+    },
+    overlayRgba: 'rgba(255, 210, 190, 0.12)',
+    vignetteOpacity: 0.1,
+  },
+  {
+    id: 'botanical-color',
+    numberLabel: 'C11',
+    name: 'Botanical Color',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Floral Corner Frame',
+    description:
+      'Natural warm color film framed with delicate corner rose line illustrations and soft sunlit clarity.',
+    cssParams: {
+      brightness: 1.05,
+      contrast: 1.04,
+      saturate: 1.06,
+      sepia: 0.08,
+      grayscale: 0,
+      hueRotateDeg: -3,
+    },
+    optical: {
+      brightness: 1.05,
+      contrast: 1.04,
+      blackLift: 0.04,
+      highlightLift: 0.08,
+      gamma: 1.06,
+      highlightBloom: 0.24,
+      softFocusPx: 0.5,
+      filmGrain: 0.07,
+      backlightGlowOpacity: 0.12,
+      flashSpotOpacity: 0,
+      bokehLightOpacity: 0.08,
+      hazeOpacity: 0.05,
+      vignetteOpacity: 0.12,
+      botanicalOpacity: 0.88,
+    },
+    colorGrading: {
+      tempWarmth: 0.1,
+      tintMagenta: 0.05,
+      saturation: 1.06,
+      shadowRgb: [26, 22, 20],
+      highlightRgb: [255, 245, 238],
+    },
+    overlayRgba: 'rgba(255, 240, 232, 0.06)',
+    vignetteOpacity: 0.12,
+    botanicalVariant: 'rose-petal',
+  },
+  {
+    id: 'faded-summer',
+    numberLabel: 'C12',
+    name: 'Faded Summer',
+    category: 'color',
+    categoryLabel: 'Color Film',
+    subtitle: 'Matte Nostalgic Roll',
+    description:
+      'Sun-washed matte blacks, faded heirloom contrast, gentle warm grain, and carefree 90s disposable film vibe.',
+    cssParams: {
+      brightness: 1.06,
+      contrast: 0.86,
+      saturate: 0.9,
+      sepia: 0.16,
+      grayscale: 0,
+      hueRotateDeg: -2,
+    },
+    optical: {
+      brightness: 1.06,
+      contrast: 0.86,
+      blackLift: 0.15,
+      highlightLift: 0.02,
+      gamma: 1.08,
+      highlightBloom: 0.14,
+      softFocusPx: 0.4,
+      filmGrain: 0.16,
+      backlightGlowOpacity: 0.12,
+      flashSpotOpacity: 0.14,
+      bokehLightOpacity: 0,
+      hazeOpacity: 0.12,
+      vignetteOpacity: 0.14,
+      botanicalOpacity: 0,
+    },
+    colorGrading: {
+      tempWarmth: 0.14,
+      tintMagenta: 0.02,
+      saturation: 0.9,
+      shadowRgb: [36, 30, 26],
+      highlightRgb: [252, 242, 220],
+    },
+    overlayRgba: 'rgba(244, 228, 202, 0.11)',
+    vignetteOpacity: 0.14,
+  },
+];
+
+export const DEFAULT_COLOR_FILTER_ID: ColorFilterId = 'soft-portra';
+
+export const ALL_COLOR_BOOTH_FILTERS: FilterDefinition<AnyFilterId>[] = [
+  ...COLOR_CAMERA_FILTERS,
+  ...CAMERA_FILTERS,
+];
+
+export const FILTER_MAP: Record<FilterId, FilterDefinition<FilterId>> = CAMERA_FILTERS.reduce(
   (acc, filter) => {
     acc[filter.id] = filter;
     return acc;
   },
-  {} as Record<FilterId, FilterDefinition>
+  {} as Record<FilterId, FilterDefinition<FilterId>>
 );
 
-export function getFilterById(id: FilterId | string | undefined): FilterDefinition {
+export const ALL_FILTER_MAP: Record<AnyFilterId, FilterDefinition<AnyFilterId>> =
+  ALL_COLOR_BOOTH_FILTERS.reduce(
+    (acc, filter) => {
+      acc[filter.id] = filter;
+      return acc;
+    },
+    {} as Record<AnyFilterId, FilterDefinition<AnyFilterId>>
+  );
+
+export function getFilterById(id: FilterId | string | undefined): FilterDefinition<FilterId> {
   if (id && id in FILTER_MAP) {
     return FILTER_MAP[id as FilterId];
   }
   return CAMERA_FILTERS[0];
+}
+
+export function getAnyFilterById(
+  id: AnyFilterId | string | undefined
+): FilterDefinition<AnyFilterId> {
+  if (id && id in ALL_FILTER_MAP) {
+    return ALL_FILTER_MAP[id as AnyFilterId];
+  }
+  return COLOR_CAMERA_FILTERS[0];
 }
 
 function lerp(base: number, target: number, t: number): number {
@@ -608,28 +1168,43 @@ function lerp(base: number, target: number, t: number): number {
 }
 
 /**
- * Strictly monochrome CSS filter string.
- * Grayscale is locked to 1.0 and sepia/hue-rotate are locked to 0 so NO pink/green/purple tint can ever appear.
- * Intensity scales contrast, brightness, and artistic character while preserving pure B&W output.
+ * Monochrome filters remain strictly grayscale (locked to 1.0 grayscale, 0 sepia/hue).
+ * Color filters (/color route) preserve full color grading interpolated by intensity.
  */
 export function buildCssFilterString(filter: FilterDefinition, intensityPct: number): string {
   const t = Math.max(0, Math.min(1, intensityPct / 100));
   const p = filter.cssParams;
   const brightness = lerp(1, p.brightness, t).toFixed(3);
   const contrast = lerp(1, p.contrast, t).toFixed(3);
+
+  if (filter.category === 'color') {
+    const saturate = lerp(1, p.saturate, t).toFixed(3);
+    const sepia = lerp(0, p.sepia, t).toFixed(3);
+    const hueDeg = lerp(0, p.hueRotateDeg, t).toFixed(1);
+    return `brightness(${brightness}) contrast(${contrast}) saturate(${saturate}) sepia(${sepia}) hue-rotate(${hueDeg}deg)`;
+  }
+
   return `grayscale(1) brightness(${brightness}) contrast(${contrast})`;
 }
 
-export function scaleOverlayRgba(rgba: string, intensityPct: number): string {
+export function scaleOverlayRgba(
+  rgba: string,
+  intensityPct: number,
+  preserveColor = false
+): string {
   const t = Math.max(0, Math.min(1, intensityPct / 100));
   const match = /rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)/.exec(rgba);
   if (!match) return 'transparent';
-  // Enforce strictly neutral monochrome luminance even if an external tint is passed
-  const lum = Math.round(
-    0.299 * parseInt(match[1], 10) +
-      0.587 * parseInt(match[2], 10) +
-      0.114 * parseInt(match[3], 10)
-  );
+  const r = parseInt(match[1], 10);
+  const g = parseInt(match[2], 10);
+  const b = parseInt(match[3], 10);
   const alpha = (parseFloat(match[4]) * t).toFixed(3);
+
+  if (preserveColor) {
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  // Enforce strictly neutral monochrome luminance for B&W filters
+  const lum = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
   return `rgba(${lum}, ${lum}, ${lum}, ${alpha})`;
 }

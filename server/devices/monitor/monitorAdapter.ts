@@ -11,12 +11,21 @@ class MonitorAdapter {
   private readonly HEARTBEAT_TIMEOUT_MS = 9000;
 
   public registerHeartbeat(socketId: string, isFullscreen: boolean): DeviceStatusSummary {
+    return this.registerHeartbeatTracked(socketId, isFullscreen).status;
+  }
+
+  public registerHeartbeatTracked(
+    socketId: string,
+    isFullscreen: boolean
+  ): { status: DeviceStatusSummary; changed: boolean } {
+    const prev = this.displays.get(socketId);
+    const changed = !prev || prev.isFullscreen !== isFullscreen;
     this.displays.set(socketId, {
       socketId,
       lastHeartbeat: Date.now(),
       isFullscreen,
     });
-    return this.getStatus();
+    return { status: this.getStatus(), changed };
   }
 
   public removeDisplay(socketId: string): DeviceStatusSummary {

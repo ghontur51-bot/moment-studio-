@@ -39,8 +39,8 @@ export const PairingModal: React.FC<PairingModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2324]/45 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-[#FFFDFD] border border-[#4A3436]/12 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2324]/60 p-4 ms-fade-in">
+      <div className="w-full max-w-lg rounded-2xl bg-[#FFFDFD] border border-[#4A3436]/12 shadow-2xl overflow-hidden ms-scale-in">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#4A3436]/10">
           <div>
             <h2 className="font-serif-editorial text-2xl font-semibold text-[#2B2324]">

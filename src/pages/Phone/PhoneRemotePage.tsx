@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, RefreshCw, ArrowLeft } from 'lucide-react';
 import {
+  AnyFilterId,
   BoothSnapshot,
   FilterCategory,
   FilterId,
@@ -8,8 +9,11 @@ import {
   TimerOption,
 } from '../../../shared/types';
 import {
+  ALL_COLOR_BOOTH_FILTERS,
   CAMERA_FILTERS,
+  COLOR_BOOTH_CATEGORIES,
   FILTER_CATEGORIES,
+  getAnyFilterById,
   getFilterById,
 } from '../../../shared/filters';
 import { getSocket, registerClientRole } from '../../services/socketClient';
@@ -27,6 +31,12 @@ export const PhoneRemotePage: React.FC = () => {
   const [socketConnected, setSocketConnected] = useState(true);
   const [liveFrameUrl, setLiveFrameUrl] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<'all' | FilterCategory>('all');
+  const [localIntensity, setLocalIntensity] = useState(85);
+  const [localFilterId, setLocalFilterId] = useState<AnyFilterId | null>(null);
+  const intensityTimerRef = useRef<number | null>(null);
+  const isDraggingIntensityRef = useRef(false);
+  const pendingFilterTimerRef = useRef<number | null>(null);
+  const isPickingFilterRef = useRef(false);
 
   const attemptPair = (params: { code?: string; token?: string }) => {
     const socket = getSocket();
@@ -114,20 +124,75 @@ export const PhoneRemotePage: React.FC = () => {
     };
   }, []);
 
+  const isColorMode = snapshot?.session.boothMode === 'color';
+
   const enabledFilters = useMemo(() => {
+    if (isColorMode) {
+      const ids =
+        snapshot?.colorSettings?.layout.enabledFilters ??
+        ALL_COLOR_BOOTH_FILTERS.map((f) => f.id);
+      const matched = ALL_COLOR_BOOTH_FILTERS.filter((f) => ids.includes(f.id));
+      return matched.length > 0 ? matched : ALL_COLOR_BOOTH_FILTERS;
+    }
     const ids = snapshot?.settings.layout.enabledFilters ?? CAMERA_FILTERS.map((f) => f.id);
     const matched = CAMERA_FILTERS.filter((f) => ids.includes(f.id));
     return matched.length > 0 ? matched : CAMERA_FILTERS;
-  }, [snapshot?.settings.layout.enabledFilters]);
+  }, [isColorMode, snapshot?.colorSettings?.layout.enabledFilters, snapshot?.settings.layout.enabledFilters]);
+
+  const activeCategories = isColorMode ? COLOR_BOOTH_CATEGORIES : FILTER_CATEGORIES;
 
   const visibleFilters = useMemo(() => {
     if (selectedCategory === 'all') return enabledFilters;
     return enabledFilters.filter((f) => f.category === selectedCategory);
   }, [enabledFilters, selectedCategory]);
 
+  useEffect(() => {
+    if (
+      typeof snapshot?.session.filterIntensity === 'number' &&
+      !isDraggingIntensityRef.current
+    ) {
+      setLocalIntensity(snapshot.session.filterIntensity);
+    }
+  }, [snapshot?.session.filterIntensity]);
+
+  useEffect(() => {
+    if (snapshot?.session.selectedFilterId && !isPickingFilterRef.current) {
+      setLocalFilterId(snapshot.session.selectedFilterId);
+    }
+  }, [snapshot?.session.selectedFilterId]);
+
   const emitAction = (event: string, payload?: unknown) => {
     const socket = getSocket();
     socket.emit(event, payload);
+  };
+
+  const handleSelectFilter = (filterId: AnyFilterId) => {
+    setLocalFilterId(filterId);
+    isPickingFilterRef.current = true;
+    if (pendingFilterTimerRef.current !== null) {
+      clearTimeout(pendingFilterTimerRef.current);
+    }
+    pendingFilterTimerRef.current = window.setTimeout(() => {
+      isPickingFilterRef.current = false;
+      pendingFilterTimerRef.current = null;
+    }, 240);
+    emitAction(SOCKET_EVENTS.FILTER_SELECTED, {
+      filterId,
+      advance: false,
+    });
+  };
+
+  const handleIntensityChange = (val: number) => {
+    setLocalIntensity(val);
+    isDraggingIntensityRef.current = true;
+    if (intensityTimerRef.current !== null) {
+      clearTimeout(intensityTimerRef.current);
+    }
+    intensityTimerRef.current = window.setTimeout(() => {
+      isDraggingIntensityRef.current = false;
+      intensityTimerRef.current = null;
+      emitAction(SOCKET_EVENTS.FILTER_INTENSITY_CHANGED, { intensity: val });
+    }, 70);
   };
 
   // Pairing / Reconnect Screen
@@ -203,7 +268,10 @@ export const PhoneRemotePage: React.FC = () => {
   }
 
   const { session } = snapshot;
-  const activeFilter = getFilterById(session.selectedFilterId);
+  const effectiveFilterId = localFilterId ?? session.selectedFilterId;
+  const activeFilter = isColorMode
+    ? getAnyFilterById(effectiveFilterId)
+    : getFilterById(effectiveFilterId as FilterId);
 
   // PHONE SCREEN 1: HOME (Single large red/burgundy circular START button)
   if (session.phase === 'IDLE' || session.phase === 'PAIRING') {
@@ -248,7 +316,7 @@ export const PhoneRemotePage: React.FC = () => {
               type="button"
               onClick={() =>
                 emitAction(SOCKET_EVENTS.FILTER_SELECTED, {
-                  filterId: activeFilter.id as FilterId,
+                  filterId: activeFilter.id as AnyFilterId,
                   advance: true,
                 })
               }
@@ -258,10 +326,10 @@ export const PhoneRemotePage: React.FC = () => {
             </button>
           </div>
 
-          {/* Large Live Preview with Selected Monochrome Treatment */}
+          {/* Large Live Preview with Selected Treatment */}
           <LiveFilterPreview
             filter={activeFilter}
-            intensity={session.filterIntensity}
+            intensity={localIntensity}
             fallbackFrameUrl={liveFrameUrl}
             highRes
             className="w-full aspect-[4/3] rounded-2xl border border-[#4A3436]/12 shadow-sm"
@@ -274,38 +342,34 @@ export const PhoneRemotePage: React.FC = () => {
               type="range"
               min={0}
               max={100}
-              value={session.filterIntensity}
-              onChange={(e) =>
-                emitAction(SOCKET_EVENTS.FILTER_INTENSITY_CHANGED, {
-                  intensity: Number(e.target.value),
-                })
-              }
+              value={localIntensity}
+              onChange={(e) => handleIntensityChange(Number(e.target.value))}
               className="w-full accent-[#8E2E3B]"
             />
             <span className="font-mono-tabular text-xs text-[#6B5D5E] w-9 text-right shrink-0">
-              {session.filterIntensity}%
+              {localIntensity}%
             </span>
           </div>
 
-          {/* 3-Category Segmented Tabs */}
-          <div className="grid grid-cols-4 gap-1 p-1 bg-[#F3EAE9] rounded-xl">
+          {/* Category Segmented Tabs */}
+          <div className="flex items-center gap-1 p-1 bg-[#F3EAE9] rounded-xl overflow-x-auto">
             <button
               type="button"
               onClick={() => setSelectedCategory('all')}
-              className={`min-h-[40px] px-2 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[40px] px-2.5 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedCategory === 'all'
                   ? 'bg-[#FFFDFD] text-[#8E2E3B] shadow-sm'
                   : 'text-[#6B5D5E]'
               }`}
             >
-              All 15
+              All {enabledFilters.length}
             </button>
-            {FILTER_CATEGORIES.map((cat) => (
+            {activeCategories.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`min-h-[40px] px-2 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-[40px] px-2.5 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   selectedCategory === cat.id
                     ? 'bg-[#FFFDFD] text-[#8E2E3B] shadow-sm'
                     : 'text-[#6B5D5E]'
@@ -324,13 +388,8 @@ export const PhoneRemotePage: React.FC = () => {
                 <button
                   key={filter.id}
                   type="button"
-                  onClick={() =>
-                    emitAction(SOCKET_EVENTS.FILTER_SELECTED, {
-                      filterId: filter.id as FilterId,
-                      advance: false,
-                    })
-                  }
-                  className={`p-1.5 rounded-xl border text-left transition-all active:scale-[0.97] cursor-pointer ${
+                  onClick={() => handleSelectFilter(filter.id as AnyFilterId)}
+                  className={`p-1.5 rounded-xl border text-left ms-btn-press ms-card-contain cursor-pointer ${
                     selected
                       ? 'bg-[#FFFDFD] border-[#8E2E3B] ring-2 ring-[#8E2E3B]/20 shadow-sm'
                       : 'bg-[#FFFDFD]/85 border-[#4A3436]/12'
@@ -338,7 +397,7 @@ export const PhoneRemotePage: React.FC = () => {
                 >
                   <LiveFilterPreview
                     filter={filter}
-                    intensity={session.filterIntensity}
+                    intensity={localIntensity}
                     fallbackFrameUrl={liveFrameUrl}
                     className="w-full aspect-[4/3] rounded-lg"
                   />
@@ -425,11 +484,14 @@ export const PhoneRemotePage: React.FC = () => {
   // PHONE SCREEN 5: COUNTDOWN (3 -> 2 -> 1)
   if (session.phase === 'COUNTDOWN') {
     return (
-      <div className="min-h-screen bg-[#FAF5F5] text-[#2B2324] flex flex-col items-center justify-center p-6 text-center">
+      <div className="min-h-screen bg-[#FAF5F5] text-[#2B2324] flex flex-col items-center justify-center p-6 text-center ms-fade-in">
         <div className="text-xs tracking-[0.25em] uppercase text-[#6B5D5E] mb-3 font-mono-tabular">
           PHOTO {session.currentPhotoIndex} OF {session.targetPhotoCount}
         </div>
-        <div className="font-serif-editorial text-[160px] leading-none font-semibold text-[#8E2E3B] transition-all duration-200">
+        <div
+          key={session.countdownValue}
+          className="font-serif-editorial text-[160px] leading-none font-semibold text-[#8E2E3B] ms-countdown-pop"
+        >
           {session.countdownValue}
         </div>
       </div>

@@ -30,6 +30,108 @@
   }
 }
 
+@keyframes msFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes msSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes msDrawerUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes msScaleIn {
+  from {
+    opacity: 0;
+    transform: scale3d(0.97, 0.97, 1);
+  }
+  to {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes msCountdownPop {
+  from {
+    opacity: 0.45;
+    transform: scale3d(0.88, 0.88, 1);
+  }
+  to {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes msShutterFlash {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.ms-fade-in {
+  animation: msFadeIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ms-slide-up {
+  animation: msSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ms-drawer-up {
+  animation: msDrawerUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ms-scale-in {
+  animation: msScaleIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ms-countdown-pop {
+  animation: msCountdownPop 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ms-shutter-flash {
+  animation: msShutterFlash 260ms ease-out forwards;
+}
+
+.ms-card-contain {
+  contain: layout style paint;
+}
+
+.ms-btn-press {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 180ms ease;
+}
+
+.ms-btn-press:active {
+  transform: scale3d(0.97, 0.97, 1);
+}
+
 /* Subtle custom scrollbars matching calm blush off-white */
 ::-webkit-scrollbar {
   width: 6px;
@@ -56,3 +158,4 @@
     transition-duration: 0.01ms !important;
   }
 }
+

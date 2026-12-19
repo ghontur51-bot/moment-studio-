@@ -2,19 +2,21 @@ import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { Server as SocketIOServer } from 'socket.io';
 import { createServer as createViteServer } from 'vite';
 import { BoothSessionEngine } from './server/socket/sessionEngine';
 import { createApiRouter } from './server/routes/api';
 import { getLanIpv4Addresses } from './server/devices/phone/pairingManager';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
-const IS_PROD = process.env.NODE_ENV === 'production';
+const IS_PROD = (process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
 
 async function bootstrap(): Promise<void> {
   const app = express();
   app.set('trust proxy', true);
-  app.use(express.json({ limit: '35mb' }));
+  app.use(express.json({ limit: '50mb' }));
 
   const httpServer = http.createServer(app);
   const io = new SocketIOServer(httpServer, {
@@ -25,7 +27,7 @@ async function bootstrap(): Promise<void> {
       },
       methods: ['GET', 'POST'],
     },
-    maxHttpBufferSize: 25 * 1024 * 1024,
+    maxHttpBufferSize: 35 * 1024 * 1024,
   });
 
   const sessionEngine = new BoothSessionEngine(io);
@@ -46,9 +48,13 @@ async function bootstrap(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
+    const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'Not found' });
+        return;
+      }
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

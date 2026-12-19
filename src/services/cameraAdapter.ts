@@ -33,6 +33,7 @@ export class WebcamCameraAdapter implements CameraAdapter {
   private activeTrack: MediaStreamTrack | null = null;
   private capabilities: CameraCapabilitiesInfo | null = null;
   private listeners: CameraAdapterEvents;
+  private captureCanvas: HTMLCanvasElement | null = null;
 
   constructor(listeners: CameraAdapterEvents) {
     this.listeners = listeners;
@@ -252,10 +253,10 @@ export class WebcamCameraAdapter implements CameraAdapter {
   ): { dataUrl: string; width: number; height: number } {
     const width = videoElement.videoWidth || 1280;
     const height = videoElement.videoHeight || 720;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
+    const canvas = this.captureCanvas ?? (this.captureCanvas = document.createElement('canvas'));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) {
       throw new Error('Canvas 2D context unavailable for frame capture');
     }
@@ -269,7 +270,7 @@ export class WebcamCameraAdapter implements CameraAdapter {
     ctx.restore();
 
     return {
-      dataUrl: canvas.toDataURL('image/png'),
+      dataUrl: canvas.toDataURL('image/jpeg', 0.96),
       width,
       height,
     };

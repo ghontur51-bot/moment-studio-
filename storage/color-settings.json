@@ -1,0 +1,97 @@
+{
+  "camera": {
+    "deviceId": "default",
+    "resolution": "auto",
+    "frameRate": 30,
+    "exposureCompensation": null,
+    "brightness": null,
+    "focusMode": null,
+    "whiteBalanceMode": null,
+    "mirrorPreview": true
+  },
+  "capture": {
+    "photoCount": 4,
+    "shotCountdownSeconds": 3,
+    "intervalMs": 1200,
+    "shutterDurationMs": 260,
+    "defaultPrepTimer": 5,
+    "aspectRatio": "4:3"
+  },
+  "layout": {
+    "enabledLayouts": [
+      "classic-vintage-film",
+      "retro-polaroid",
+      "pinterest-scrapbook",
+      "black-white-film",
+      "korean-photo-booth",
+      "vintage-newspaper",
+      "editorial-minimal",
+      "romantic-film",
+      "four-moments",
+      "date-stamp",
+      "vintage-contact-sheet",
+      "wedding-memories"
+    ],
+    "defaultLayoutId": "korean-photo-booth",
+    "enabledFilters": [
+      "soft-portra",
+      "golden-hour",
+      "rose-cream",
+      "korean-pastel",
+      "mocha-film",
+      "olive-vintage",
+      "classic-kodak",
+      "editorial-cool",
+      "champagne-silk",
+      "sunset-peach",
+      "botanical-color",
+      "faded-summer",
+      "silver-romance",
+      "ivory-veil",
+      "dreamy-love",
+      "silver-gelatin",
+      "hollywood-noir",
+      "matte-memories",
+      "flashback-90s",
+      "bridal-glow",
+      "midnight-romance",
+      "cherry-blossom",
+      "eucalyptus-dream",
+      "wildflower",
+      "rose-petal",
+      "babys-breath",
+      "botanical-light"
+    ],
+    "defaultFilterId": "soft-portra",
+    "filterIntensity": 85,
+    "eventTitle": "Clara & Julian",
+    "weddingDate": "December 6, 2026",
+    "customLogoDataUrl": null
+  },
+  "monitor": {
+    "previewScaling": "cover",
+    "showLayoutPreview": true,
+    "showInstructions": true,
+    "fullscreenPreferred": true
+  },
+  "printer": {
+    "connectionMethod": "simulated",
+    "paperWidthMm": 80,
+    "printDensity": 3,
+    "copies": 1,
+    "printMode": "GALLERY_ONLY",
+    "ditheringMode": "floyd-steinberg",
+    "thermalContrast": 1.12,
+    "rotatePrintDeg": 90,
+    "paperSize": "A4"
+  },
+  "phone": {
+    "autoReconnect": true
+  },
+  "general": {
+    "appName": "Moment Studio",
+    "theme": "blush-editorial",
+    "soundEffects": true,
+    "saveLocationLabel": "./storage/sessions"
+  }
+}

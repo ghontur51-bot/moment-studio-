@@ -65,6 +65,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const saveTimerRef = React.useRef<number | null>(null);
+
   React.useEffect(() => {
     setDraft(snapshot.settings);
   }, [snapshot.settings]);
@@ -81,6 +83,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } finally {
       setSaving(false);
     }
+  };
+
+  const commitDebounced = (next: AppSettings) => {
+    setDraft(next);
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      void commit(next);
+    }, 180);
   };
 
   const toggleFilterEnabled = (id: FilterId) => {
@@ -211,7 +224,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const caps = cameraCapabilities?.supportedConstraints;
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-8">
+    <div className="max-w-7xl mx-auto px-6 py-8 ms-fade-in">
       <div className="flex flex-wrap items-end justify-between gap-4 pb-6 border-b border-[#4A3436]/10">
         <div>
           <p className="text-xs font-medium text-[#8E2E3B] mb-1">Configuration</p>
@@ -226,7 +239,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {notice && (
-        <div className="mt-4 px-4 py-3 rounded-xl bg-[#F3EAE9] border border-[#8E2E3B]/25 text-xs text-[#2B2324]">
+        <div className="mt-4 px-4 py-3 rounded-xl bg-[#F3EAE9] border border-[#8E2E3B]/25 text-xs text-[#2B2324] ms-fade-in">
           {notice}
         </div>
       )}
@@ -238,7 +251,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium ms-btn-press cursor-pointer whitespace-nowrap ${
                 activeTab === tab.id
                   ? 'bg-[#FFFDFD] text-[#8E2E3B] border border-[#8E2E3B]/25'
                   : 'text-[#6B5D5E] hover:text-[#2B2324] hover:bg-[#F3EAE9]/60 border border-transparent'
@@ -512,23 +525,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium">Number of Photographs</span>
-                  <select
-                    value={draft.capture.photoCount}
+                  <span className="text-xs font-medium">
+                    Photos per Session ({draft.capture.photoCount})
+                  </span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={8}
+                    step={1}
+                    value={Math.min(8, Math.max(1, draft.capture.photoCount))}
                     onChange={(e) =>
                       void commit({
                         ...draft,
-                        capture: { ...draft.capture, photoCount: Number(e.target.value) },
+                        capture: {
+                          ...draft.capture,
+                          photoCount: Number(e.target.value),
+                        },
                       })
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF5F5] border border-[#4A3436]/15 text-sm"
-                  >
-                    {[1, 2, 3, 4, 5, 6].map((n) => (
-                      <option key={n} value={n}>
-                        {n} photograph{n > 1 ? 's' : ''} {n === 4 ? '(Default)' : ''}
-                      </option>
-                    ))}
-                  </select>
+                    className="w-full accent-[#8E2E3B]"
+                  />
                 </label>
 
                 <label className="block space-y-1.5">
@@ -624,19 +640,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
 
           {activeTab === 'filters' && (
-            <div className="space-y-6">
+            <div className="space-y-8">
               <div className="pb-4 border-b border-[#4A3436]/10">
                 <h2 className="font-serif-editorial text-2xl font-semibold">
-                  Camera Filters &amp; Event Copy
+                  Camera Filters &amp; Event Details
                 </h2>
                 <p className="text-xs text-[#6B5D5E] mt-0.5">
-                  Configure vintage camera filters, default intensity, and wedding keepsake typography.
+                  Customize which vintage monochrome filters are available during sessions and set default keepsake branding.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium">Custom Event / Couple Title</span>
+                  <span className="text-xs font-medium">Event / Couple Title</span>
                   <input
                     type="text"
                     value={draft.layout.eventTitle}
@@ -646,6 +662,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         layout: { ...draft.layout, eventTitle: e.target.value },
                       })
                     }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                    }}
                     onBlur={() => void commit(draft, 'Event title updated.')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF5F5] border border-[#4A3436]/15 text-sm"
                   />
@@ -662,6 +681,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         layout: { ...draft.layout, weddingDate: e.target.value },
                       })
                     }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                    }}
                     onBlur={() => void commit(draft, 'Wedding date updated.')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF5F5] border border-[#4A3436]/15 text-sm"
                   />
@@ -686,7 +708,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       draft.layout.enabledFilters.includes(f.id)
                     ).map((f) => (
                       <option key={f.id} value={f.id}>
-                        {f.name} — {f.subtitle}
+                        {f.numberLabel}. {f.name} ({f.categoryLabel})
                       </option>
                     ))}
                   </select>
@@ -702,7 +724,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     max={100}
                     value={draft.layout.filterIntensity}
                     onChange={(e) =>
-                      void commit({
+                      commitDebounced({
                         ...draft,
                         layout: {
                           ...draft.layout,
@@ -721,7 +743,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     Custom Monogram / Event Logo
                   </div>
                   <div className="text-[11px] text-[#6B5D5E]">
-                    Optional PNG or SVG stamped into the corner of every final keepsake sheet.
+                    Optional PNG or SVG stored for booth branding.
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -754,7 +776,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="space-y-6">
                 <div className="text-xs font-medium text-[#2B2324]">
-                  Enable or Disable Monochrome Filters ({draft.layout.enabledFilters.length} of 15 active)
+                  Enable or Disable Camera Filters ({draft.layout.enabledFilters.length} of {CAMERA_FILTERS.length} active)
                 </div>
 
                 {FILTER_CATEGORIES.map((category) => {
@@ -765,7 +787,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <div key={category.id} className="space-y-3">
                       <div>
                         <div className="text-xs font-semibold text-[#8E2E3B]">
-                          {category.label}
+                          {category.label} ({categoryFilters.length})
                         </div>
                         <div className="text-[11px] text-[#6B5D5E]">{category.description}</div>
                       </div>

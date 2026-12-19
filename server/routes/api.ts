@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { AppSettings, SOCKET_EVENTS } from '../../shared/types';
+import { AppSettings, ColorAppSettings, SOCKET_EVENTS } from '../../shared/types';
 import { BoothSessionEngine } from '../socket/sessionEngine';
 import { pairingManager } from '../devices/phone/pairingManager';
 import { printerService } from '../devices/printer/printerAdapter';
@@ -73,8 +73,37 @@ export function createApiRouter(engine: BoothSessionEngine, io: import('socket.i
     }
   });
 
-  router.get('/sessions', (_req, res) => {
-    res.json(listAllSessions());
+  router.get('/color/settings', (_req, res) => {
+    res.json(engine.getColorSettings());
+  });
+
+  router.put('/color/settings', async (req, res) => {
+    try {
+      const nextSettings = req.body as ColorAppSettings;
+      if (!nextSettings || typeof nextSettings !== 'object') {
+        res.status(400).json({ error: 'Invalid color settings payload' });
+        return;
+      }
+      const snapshot = await engine.updateColorSettings(nextSettings);
+      res.json(snapshot.colorSettings);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Failed to update color settings',
+      });
+    }
+  });
+
+  router.get('/sessions', (req, res) => {
+    const all = listAllSessions();
+    if (req.query.mode === 'color') {
+      res.json(all.filter((s) => s.boothMode === 'color'));
+      return;
+    }
+    if (req.query.mode === 'standard') {
+      res.json(all.filter((s) => s.boothMode !== 'color'));
+      return;
+    }
+    res.json(all);
   });
 
   router.get('/sessions/:sessionId', (req, res) => {
@@ -93,9 +122,10 @@ export function createApiRouter(engine: BoothSessionEngine, io: import('socket.i
         res.status(400).json({ error: 'Invalid session ID' });
         return;
       }
-      const { finalDataUrl, thermalPrintDataUrl, processedFrames } = req.body as {
+      const { finalDataUrl, thermalPrintDataUrl, printPdfDataUrl, processedFrames } = req.body as {
         finalDataUrl?: string;
         thermalPrintDataUrl?: string;
+        printPdfDataUrl?: string;
         processedFrames?: Array<{ photoId: string; dataUrl: string }>;
       };
       if (!finalDataUrl || typeof finalDataUrl !== 'string') {
@@ -106,6 +136,7 @@ export function createApiRouter(engine: BoothSessionEngine, io: import('socket.i
         sessionId,
         finalDataUrl,
         thermalPrintDataUrl,
+        printPdfDataUrl,
         processedFrames,
       });
       res.json(snapshot);

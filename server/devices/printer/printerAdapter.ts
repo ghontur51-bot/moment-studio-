@@ -182,6 +182,23 @@ export class ModularPrinterService implements PrinterAdapter {
   public async print(request: PrintRequest): Promise<PrintJob> {
     const jobId = `job_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
 
+    // Strict safety guard: NEVER send an A4 PDF document directly to a 57/58/80mm thermal printer
+    if (request.imagePath && request.imagePath.toLowerCase().endsWith('.pdf')) {
+      const blockedJob: PrintJob = {
+        id: jobId,
+        sessionId: request.sessionId,
+        title: request.title,
+        copies: request.copies,
+        paperWidthMm: request.paperWidthMm,
+        status: 'failed',
+        createdAt: Date.now(),
+        completedAt: Date.now(),
+        note: 'Blocked: A4 PDF sheets cannot be routed directly to a thermal printer.',
+      };
+      this.history.unshift(blockedJob);
+      return blockedJob;
+    }
+
     if (this.printMode === 'GALLERY_ONLY') {
       const skippedJob: PrintJob = {
         id: jobId,

@@ -1,7 +1,7 @@
 import { ThermalDitheringMode } from '../../shared/types';
 
 export interface ThermalOptimizationOptions {
-  paperWidthMm: 58 | 80;
+  paperWidthMm: 57 | 58 | 80;
   printDensity: number; // 1..5
   ditheringMode: ThermalDitheringMode;
   thermalContrast: number; // 0.8..1.5
@@ -43,13 +43,16 @@ export function applyThermalDithering(
   const densityBias = (3 - options.printDensity) * 9;
   const contrast = Math.max(0.75, Math.min(1.6, options.thermalContrast));
 
-  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-    const rawGray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-    // Compress darkest floor slightly (12..255) & apply S-curve thermal tonal stretch
-    const normalized = rawGray / 255;
-    const gammaCorrected = Math.pow(normalized, 0.92);
+  const toneLut = new Float32Array(256);
+  for (let v = 0; v < 256; v++) {
+    const gammaCorrected = Math.pow(v / 255, 0.92);
     const contrasted = (gammaCorrected - 0.5) * contrast + 0.5;
-    lum[p] = clamp255(contrasted * 255 + densityBias);
+    toneLut[v] = clamp255(contrasted * 255 + densityBias);
+  }
+
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    const lumIdx = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+    lum[p] = toneLut[lumIdx];
   }
 
   if (options.ditheringMode === 'threshold') {
@@ -145,12 +148,13 @@ export function generateThermalPrintDataUrl(
   filteredCanvases: HTMLCanvasElement[],
   options: ThermalOptimizationOptions
 ): string {
-  const width = options.paperWidthMm === 58 ? 384 : 576;
-  const marginX = options.paperWidthMm === 58 ? 16 : 24;
+  const isCompactRoll = options.paperWidthMm === 57 || options.paperWidthMm === 58;
+  const width = isCompactRoll ? 384 : 576;
+  const marginX = isCompactRoll ? 16 : 24;
   const frameW = width - marginX * 2;
-  const headerH = options.paperWidthMm === 58 ? 84 : 104;
-  const footerH = options.paperWidthMm === 58 ? 78 : 96;
-  const frameGap = options.paperWidthMm === 58 ? 14 : 20;
+  const headerH = isCompactRoll ? 84 : 104;
+  const footerH = isCompactRoll ? 78 : 96;
+  const frameGap = isCompactRoll ? 14 : 20;
 
   const frameHeights = filteredCanvases.map((src) =>
     Math.round(frameW * (src.height / Math.max(1, src.width)))
@@ -174,11 +178,11 @@ export function generateThermalPrintDataUrl(
   // Header typography (kept razor sharp, un-dithered for thermal text legibility)
   ctx.fillStyle = '#111111';
   ctx.textAlign = 'center';
-  ctx.font = `600 ${options.paperWidthMm === 58 ? 22 : 30}px "Cormorant Garamond", Georgia, serif`;
-  ctx.fillText(options.eventTitle, width / 2, options.paperWidthMm === 58 ? 36 : 46);
+  ctx.font = `600 ${isCompactRoll ? 22 : 30}px "Cormorant Garamond", Georgia, serif`;
+  ctx.fillText(options.eventTitle, width / 2, isCompactRoll ? 36 : 46);
 
-  ctx.font = `500 ${options.paperWidthMm === 58 ? 10 : 12}px "JetBrains Mono", monospace`;
-  ctx.fillText(options.weddingDate.toUpperCase(), width / 2, options.paperWidthMm === 58 ? 56 : 68);
+  ctx.font = `500 ${isCompactRoll ? 10 : 12}px "JetBrains Mono", monospace`;
+  ctx.fillText(options.weddingDate.toUpperCase(), width / 2, isCompactRoll ? 56 : 68);
 
   ctx.strokeStyle = '#111111';
   ctx.lineWidth = 1.5;
@@ -214,7 +218,7 @@ export function generateThermalPrintDataUrl(
   });
 
   // Footer strip signature
-  const footerStart = headerH + framesTotalH + (options.paperWidthMm === 58 ? 16 : 20);
+  const footerStart = headerH + framesTotalH + (isCompactRoll ? 16 : 20);
   ctx.strokeStyle = '#111111';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -224,17 +228,17 @@ export function generateThermalPrintDataUrl(
 
   ctx.fillStyle = '#111111';
   ctx.textAlign = 'center';
-  ctx.font = `500 ${options.paperWidthMm === 58 ? 10 : 12}px "JetBrains Mono", monospace`;
+  ctx.font = `500 ${isCompactRoll ? 10 : 12}px "JetBrains Mono", monospace`;
   ctx.fillText(
     `${options.filterName.toUpperCase()}  ·  MOMENT STUDIO`,
     width / 2,
-    footerStart + (options.paperWidthMm === 58 ? 26 : 32)
+    footerStart + (isCompactRoll ? 26 : 32)
   );
-  ctx.font = `400 ${options.paperWidthMm === 58 ? 9 : 11}px "JetBrains Mono", monospace`;
+  ctx.font = `400 ${isCompactRoll ? 9 : 11}px "JetBrains Mono", monospace`;
   ctx.fillText(
     `${options.paperWidthMm}MM THERMAL (${options.ditheringMode.toUpperCase()})`,
     width / 2,
-    footerStart + (options.paperWidthMm === 58 ? 44 : 52)
+    footerStart + (isCompactRoll ? 44 : 52)
   );
 
   return strip.toDataURL('image/png');

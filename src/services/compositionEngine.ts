@@ -24,11 +24,15 @@ function clamp255(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /**
  * Applies pixel-level monochrome tonal curve (blackLift, gamma, highlightLift) and
  * organic silver-halide film grain while guaranteeing strictly grayscale RGB values.
  */
-function applyMonochromeCurveAndGrain(
+async function applyMonochromeCurveAndGrain(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -36,7 +40,7 @@ function applyMonochromeCurveAndGrain(
   h: number,
   filter: FilterDefinition,
   intensityPct: number
-): void {
+): Promise<void> {
   const t = Math.max(0, Math.min(1, intensityPct / 100));
   const opt = filter.optical;
   const blackLift = opt.blackLift * t * 255;
@@ -51,30 +55,34 @@ function applyMonochromeCurveAndGrain(
   const lut = new Uint8ClampedArray(256);
   for (let v = 0; v < 256; v++) {
     const norm = v / 255;
-    // Gamma curve
     let mapped = Math.pow(norm, 1 / Math.max(0.4, gamma));
-    // Highlight lift / roll-off weighted heavily in upper tones
     if (highlightLift !== 0) {
       mapped += (highlightLift / 255) * Math.pow(norm, 1.8);
     }
-    // Black lift compresses bottom floor cleanly into soft matte charcoal
     const lifted = blackLift + mapped * (255 - blackLift * 0.92);
     lut[v] = clamp255(lifted);
   }
 
-  // Deterministic pseudo-random PRNG for fine organic grain
   let seed = 1337;
-  for (let i = 0; i < data.length; i += 4) {
-    const lum = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
-    let val = lut[lum];
-    if (grainAmp > 0.5) {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      const rnd = ((seed & 0xffff) / 0xffff - 0.5) * 2;
-      val = clamp255(val + rnd * grainAmp);
+  const hasGrain = grainAmp > 0.5;
+  const CHUNK_BYTES = 280000;
+  for (let start = 0; start < data.length; start += CHUNK_BYTES) {
+    const end = Math.min(data.length, start + CHUNK_BYTES);
+    for (let i = start; i < end; i += 4) {
+      const lum = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+      let val = lut[lum];
+      if (hasGrain) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const rnd = ((seed & 0xffff) / 0xffff - 0.5) * 2;
+        val = clamp255(val + rnd * grainAmp);
+      }
+      data[i] = val;
+      data[i + 1] = val;
+      data[i + 2] = val;
     }
-    data[i] = val;
-    data[i + 1] = val;
-    data[i + 2] = val;
+    if (end < data.length) {
+      await yieldToUi();
+    }
   }
 
   ctx.putImageData(imgData, Math.round(x), Math.round(y));
@@ -121,7 +129,7 @@ export async function renderFilteredImageOnCanvas(
   dy: number,
   dw: number,
   dh: number,
-  filterId: FilterId,
+  filterId: FilterId | string,
   filterIntensity: number,
   preloadedBotanical?: HTMLImageElement | null
 ): Promise<void> {
@@ -155,12 +163,16 @@ export async function renderFilteredImageOnCanvas(
   const bloomStrength = opt.highlightBloom * t;
   const softFocusPx = opt.softFocusPx * t;
   if (bloomStrength > 0.02 || softFocusPx > 0.15) {
+    const blurScale = Math.min(0.5, 440 / Math.max(1, dw, dh));
     const blurCanvas = document.createElement('canvas');
-    blurCanvas.width = Math.max(64, Math.round(dw / 2));
-    blurCanvas.height = Math.max(64, Math.round(dh / 2));
+    blurCanvas.width = Math.max(64, Math.round(dw * blurScale));
+    blurCanvas.height = Math.max(64, Math.round(dh * blurScale));
     const bctx = blurCanvas.getContext('2d');
     if (bctx) {
-      const blurRadius = Math.max(4, Math.round((softFocusPx * 4 + bloomStrength * 14) * (dw / 1000)));
+      const blurRadius = Math.max(
+        3,
+        Math.round((softFocusPx * 4 + bloomStrength * 14) * (blurCanvas.width / 500))
+      );
       bctx.filter = `${filterStr} blur(${blurRadius}px)`;
       bctx.drawImage(img, sx, sy, sw, sh, 0, 0, blurCanvas.width, blurCanvas.height);
 
@@ -181,7 +193,7 @@ export async function renderFilteredImageOnCanvas(
   }
 
   // 3. Pixel-level grayscale tonal curve & silver-halide film grain
-  applyMonochromeCurveAndGrain(ctx, dx, dy, dw, dh, filter, filterIntensity);
+  await applyMonochromeCurveAndGrain(ctx, dx, dy, dw, dh, filter, filterIntensity);
 
   // 4. Dramatic Backlight Bloom (Silver Romance / Ivory Veil / Botanical Light)
   const backlight = opt.backlightGlowOpacity * t;
@@ -258,7 +270,7 @@ export async function renderFilteredImageOnCanvas(
 
 export async function processFilteredSession(params: {
   photos: CapturedPhotoMeta[];
-  filterId: FilterId;
+  filterId: FilterId | string;
   filterIntensity: number;
   settings: AppSettings['layout'];
   printerSettings?: AppSettings['printer'];
@@ -309,6 +321,7 @@ export async function processFilteredSession(params: {
       photoId: photo.id,
       dataUrl: canvas.toDataURL('image/jpeg', 0.94),
     });
+    await yieldToUi();
   }
 
   // 2. Render clean monochrome gallery keepsake sheet
@@ -355,6 +368,7 @@ export async function processFilteredSession(params: {
     ctx.strokeStyle = 'rgba(43, 35, 36, 0.16)';
     ctx.lineWidth = 2;
     ctx.strokeRect(x, y, cellW, cellH);
+    await yieldToUi();
   }
 
   ctx.fillStyle = '#2B2324';
@@ -383,6 +397,8 @@ export async function processFilteredSession(params: {
     }
   }
 
+  await yieldToUi();
+
   // 3. Generate ESC/POS Thermal Print Optimized 1-bit Dithered Monochrome Image
   const thermalPrintDataUrl = generateThermalPrintDataUrl(frameCanvases, {
     paperWidthMm: params.printerSettings?.paperWidthMm ?? 80,
@@ -395,7 +411,7 @@ export async function processFilteredSession(params: {
   });
 
   return {
-    finalDataUrl: sheetCanvas.toDataURL('image/png'),
+    finalDataUrl: sheetCanvas.toDataURL('image/jpeg', 0.95),
     thermalPrintDataUrl,
     processedFrames,
   };

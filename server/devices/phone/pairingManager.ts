@@ -14,7 +14,14 @@ function generatePairingCode(length = 6): string {
   return out;
 }
 
+let cachedLanIps: string[] = [];
+let cachedLanIpsAt = 0;
+
 export function getLanIpv4Addresses(): string[] {
+  const now = Date.now();
+  if (cachedLanIps.length > 0 && now - cachedLanIpsAt < 15000) {
+    return cachedLanIps;
+  }
   const nets = os.networkInterfaces();
   const addresses: string[] = [];
   for (const name of Object.keys(nets)) {
@@ -27,11 +34,13 @@ export function getLanIpv4Addresses(): string[] {
       }
     }
   }
-  return addresses.sort((a, b) => {
+  cachedLanIps = addresses.sort((a, b) => {
     const score = (ip: string) =>
       ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : 2;
     return score(a) - score(b);
   });
+  cachedLanIpsAt = now;
+  return cachedLanIps;
 }
 
 export function isLocalOrPrivateAddress(rawIp: string | undefined): boolean {
@@ -54,6 +63,8 @@ class PairingManager {
   private pairedAt: number | null = null;
   private pairedDeviceLabel: string | null = null;
   private port = Number(process.env.PORT || 3000);
+  private cachedQrUrl: string | null = null;
+  private cachedQrDataUrl: string | null = null;
 
   public async getPairingInfo(requestOrigin?: string): Promise<PairingInfo> {
     const lanIps = getLanIpv4Addresses();
@@ -65,14 +76,20 @@ class PairingManager {
     }
 
     const preferredUrl = `${baseUrl}/phone?code=${encodeURIComponent(this.code)}&token=${encodeURIComponent(this.token)}`;
-    const qrDataUrl = await QRCode.toDataURL(preferredUrl, {
-      margin: 2,
-      width: 260,
-      color: {
-        dark: '#2B2324',
-        light: '#FFFDFD',
-      },
-    });
+    let qrDataUrl =
+      this.cachedQrUrl === preferredUrl && this.cachedQrDataUrl ? this.cachedQrDataUrl : null;
+    if (!qrDataUrl) {
+      qrDataUrl = await QRCode.toDataURL(preferredUrl, {
+        margin: 2,
+        width: 260,
+        color: {
+          dark: '#2B2324',
+          light: '#FFFDFD',
+        },
+      });
+      this.cachedQrUrl = preferredUrl;
+      this.cachedQrDataUrl = qrDataUrl;
+    }
 
     return {
       code: this.code,
@@ -91,6 +108,8 @@ class PairingManager {
     this.pairedSocketId = null;
     this.pairedAt = null;
     this.pairedDeviceLabel = null;
+    this.cachedQrUrl = null;
+    this.cachedQrDataUrl = null;
     return this.getPairingInfo();
   }
 

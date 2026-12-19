@@ -118,7 +118,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
     });
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-8">
+    <div className="max-w-7xl mx-auto px-6 py-8 ms-fade-in">
       <div className="flex flex-wrap items-end justify-between gap-4 pb-6 border-b border-[#4A3436]/10">
         <div>
           <p className="text-xs font-medium text-[#8E2E3B] mb-1">Local Archive</p>
@@ -179,7 +179,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             return (
               <div
                 key={session.id}
-                className="group rounded-2xl bg-[#FFFDFD] border border-[#4A3436]/10 overflow-hidden flex flex-col justify-between transition-all duration-200 hover:border-[#8E2E3B]/35"
+                className="group rounded-2xl bg-[#FFFDFD] border border-[#4A3436]/10 overflow-hidden flex flex-col justify-between transition-[border-color] duration-200 hover:border-[#8E2E3B]/35 ms-card-contain"
               >
                 <button
                   type="button"
@@ -191,6 +191,8 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       <img
                         src={cover}
                         alt={`${displayFilterName} keepsake`}
+                        loading="lazy"
+                        decoding="async"
                         className="max-h-full max-w-full object-contain shadow-sm group-hover:scale-[1.015] transition-transform duration-200"
                       />
                     ) : (
@@ -201,8 +203,8 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
 
                 <div className="p-5 border-t border-[#4A3436]/8">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-serif-editorial text-xl font-semibold text-[#2B2324] leading-tight">
+                    <div className="min-w-0">
+                      <h3 className="font-serif-editorial text-xl font-semibold text-[#2B2324] truncate">
                         {displayFilterName}
                       </h3>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#6B5D5E]">
@@ -271,8 +273,8 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
 
       {/* Session Lightbox Modal */}
       {selectedSession && (
-        <div className="fixed inset-0 z-50 bg-[#2B2324]/70 backdrop-blur-sm flex items-center justify-center p-4 md:p-8">
-          <div className="w-full max-w-6xl max-h-[92vh] rounded-2xl bg-[#FAF5F5] border border-[#4A3436]/15 overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-50 bg-[#2B2324]/75 flex items-center justify-center p-4 md:p-8 ms-fade-in">
+          <div className="w-full max-w-6xl max-h-[92vh] rounded-2xl bg-[#FAF5F5] border border-[#4A3436]/15 overflow-hidden flex flex-col ms-scale-in">
             <div className="flex items-center justify-between px-6 py-4 bg-[#FFFDFD] border-b border-[#4A3436]/10">
               <div>
                 <h2 className="font-serif-editorial text-2xl font-semibold text-[#2B2324]">
@@ -316,7 +318,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
-              <div className="lg:col-span-8 bg-[#F3EAE9] p-6 flex items-center justify-center min-h-[360px]">
+              <div className="lg:col-span-8 bg-[#F3EAE9] p-6 flex flex-col items-center justify-center min-h-[360px] gap-3">
                 {activeImageUrl ? (
                   <img
                     src={activeImageUrl}
@@ -330,10 +332,11 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
 
               <div className="lg:col-span-4 bg-[#FFFDFD] border-t lg:border-t-0 lg:border-l border-[#4A3436]/10 p-6 flex flex-col justify-between gap-6">
                 <div className="space-y-5">
+
                   {selectedSession.finalCompositionUrl && (
                     <div>
                       <div className="text-xs font-medium text-[#6B5D5E] mb-2">
-                        Filtered Keepsake Sheet
+                        Print Sheet Image Preview
                       </div>
                       <button
                         type="button"
@@ -348,12 +351,12 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       >
                         <img
                           src={selectedSession.finalCompositionUrl}
-                          alt="Filtered keepsake thumbnail"
+                          alt="Print sheet preview thumbnail"
                           className="w-12 h-16 object-cover rounded bg-[#F3EAE9]"
                         />
                         <div>
                           <div className="text-xs font-semibold text-[#2B2324]">
-                            Filtered Keepsake
+                            Layout Sheet Preview
                           </div>
                           <div className="text-[11px] text-[#6B5D5E]">
                             {selectedSession.filterName || selectedSession.layoutName}
@@ -434,11 +437,23 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                               <img
                                 src={filteredUrl}
                                 alt={`Captured frame ${photo.index}`}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                               />
                             </button>
 
-                            <div className="mt-1.5 px-1 flex items-center justify-between text-[11px] text-[#6B5D5E]">
+                            <div className="mt-1 px-1 text-[10px] text-[#2B2324] leading-tight truncate">
+                              {[
+                                selectedSession.eventTitle,
+                                selectedSession.weddingDate,
+                                selectedSession.filterName || selectedSession.layoutName,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+
+                            <div className="mt-1 px-1 flex items-center justify-between text-[11px] text-[#6B5D5E]">
                               <span className="font-mono-tabular">#{photo.index}</span>
                               <div className="flex items-center gap-1.5">
                                 {photo.processedUrl && (
@@ -539,7 +554,9 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   >
                     <Printer className="w-4 h-4" />
                     <span>
-                      {printMode === 'LIVE' ? 'Send to Printer' : 'Test Print Queue (Gallery-Only)'}
+                      {printMode === 'LIVE'
+                        ? 'Send Thermal Strip to Printer'
+                        : 'Test Thermal Print Queue (Gallery-Only)'}
                     </span>
                   </button>
                 </div>

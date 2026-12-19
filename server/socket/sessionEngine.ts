@@ -1,9 +1,12 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import {
   ActiveSessionState,
+  AnyFilterId,
   AppSettings,
+  BoothMode,
   BoothSnapshot,
   CameraCapabilitiesInfo,
+  ColorAppSettings,
   DeviceRole,
   DeviceStatusSummary,
   FilterId,
@@ -13,7 +16,12 @@ import {
   TimerOption,
 } from '../../shared/types';
 import { getLayoutById } from '../../shared/layouts';
-import { DEFAULT_FILTER_ID, getFilterById } from '../../shared/filters';
+import {
+  DEFAULT_COLOR_FILTER_ID,
+  DEFAULT_FILTER_ID,
+  getAnyFilterById,
+  getFilterById,
+} from '../../shared/filters';
 import { cameraRegistry } from '../devices/camera/cameraRegistry';
 import { monitorAdapter } from '../devices/monitor/monitorAdapter';
 import { printerService } from '../devices/printer/printerAdapter';
@@ -21,18 +29,22 @@ import { pairingManager } from '../devices/phone/pairingManager';
 import {
   createSessionFolder,
   getFinalCompositionDiskPath,
+  getSessionRecord,
   loadSettings,
   saveFinalComposition,
   saveOriginalPhoto,
   saveSettings,
 } from '../storage/sessionStore';
+import { loadColorSettings, saveColorSettings } from '../storage/colorSettingsStore';
 
 const VALID_TIMERS: TimerOption[] = [3, 5, 10, 15, 20, 30];
 
 export class BoothSessionEngine {
   private io: SocketIOServer;
   private settings: AppSettings;
+  private colorSettings: ColorAppSettings;
   private state: ActiveSessionState;
+  private activePcMode: BoothMode = 'standard';
   private countdownTimer: NodeJS.Timeout | null = null;
   private completionResetTimer: NodeJS.Timeout | null = null;
   private activeShotLock = false;
@@ -42,6 +54,7 @@ export class BoothSessionEngine {
   constructor(io: SocketIOServer) {
     this.io = io;
     this.settings = loadSettings();
+    this.colorSettings = loadColorSettings();
     this.state = this.createInitialState();
     this.configurePrinterFromSettings();
 
@@ -53,9 +66,35 @@ export class BoothSessionEngine {
     }, 3000);
   }
 
-  private createInitialState(): ActiveSessionState {
+  private createInitialState(mode: BoothMode = 'standard'): ActiveSessionState {
+    if (mode === 'color') {
+      return {
+        sessionId: null,
+        boothMode: 'color',
+        aspectRatio: this.colorSettings.capture.aspectRatio,
+        phase: 'IDLE',
+        selectedFilterId: this.colorSettings.layout.defaultFilterId ?? DEFAULT_COLOR_FILTER_ID,
+        filterIntensity: this.colorSettings.layout.filterIntensity ?? 85,
+        selectedLayoutId: this.colorSettings.layout.defaultLayoutId,
+        prepTimerSeconds: this.colorSettings.capture.defaultPrepTimer,
+        targetPhotoCount: this.colorSettings.capture.photoCount,
+        currentPhotoIndex: 0,
+        countdownValue: 0,
+        countdownLabel: '',
+        capturedThumbnails: [],
+        finalCompositionUrl: null,
+        thermalPrintUrl: null,
+        printPdfUrl: null,
+        errorMessage: null,
+        lastSavedSessionId: null,
+        shutterActive: false,
+        updatedAt: Date.now(),
+      };
+    }
+
     return {
       sessionId: null,
+      boothMode: 'standard',
       phase: 'IDLE',
       selectedFilterId: this.settings.layout.defaultFilterId ?? DEFAULT_FILTER_ID,
       filterIntensity: this.settings.layout.filterIntensity ?? 85,
@@ -68,6 +107,7 @@ export class BoothSessionEngine {
       capturedThumbnails: [],
       finalCompositionUrl: null,
       thermalPrintUrl: null,
+      printPdfUrl: null,
       errorMessage: null,
       lastSavedSessionId: null,
       shutterActive: false,
@@ -75,13 +115,19 @@ export class BoothSessionEngine {
     };
   }
 
-  private configurePrinterFromSettings(): void {
+  private getActiveCaptureAndLayoutSettings(): AppSettings | ColorAppSettings {
+    return this.state.boothMode === 'color' ? this.colorSettings : this.settings;
+  }
+
+  private configurePrinterFromSettings(
+    printerSettings: AppSettings['printer'] = this.settings.printer
+  ): void {
     printerService.configure({
-      method: this.settings.printer.connectionMethod,
-      paperWidthMm: this.settings.printer.paperWidthMm,
-      printDensity: this.settings.printer.printDensity,
-      copies: this.settings.printer.copies,
-      printMode: this.settings.printer.printMode,
+      method: printerSettings.connectionMethod,
+      paperWidthMm: printerSettings.paperWidthMm,
+      printDensity: printerSettings.printDensity,
+      copies: printerSettings.copies,
+      printMode: printerSettings.printMode,
     });
   }
 
@@ -89,10 +135,16 @@ export class BoothSessionEngine {
     return this.settings;
   }
 
+  public getColorSettings(): ColorAppSettings {
+    return this.colorSettings;
+  }
+
   public async updateSettings(next: AppSettings): Promise<BoothSnapshot> {
     this.settings = saveSettings(next);
-    this.configurePrinterFromSettings();
-    if (this.state.phase === 'IDLE') {
+    if (this.activePcMode !== 'color') {
+      this.configurePrinterFromSettings(this.settings.printer);
+    }
+    if (this.state.phase === 'IDLE' && this.state.boothMode !== 'color') {
       this.state.selectedFilterId = this.settings.layout.defaultFilterId ?? DEFAULT_FILTER_ID;
       this.state.filterIntensity = this.settings.layout.filterIntensity ?? 85;
       this.state.selectedLayoutId = this.settings.layout.defaultLayoutId;
@@ -100,6 +152,24 @@ export class BoothSessionEngine {
       this.state.targetPhotoCount = this.settings.capture.photoCount;
     }
     this.io.emit(SOCKET_EVENTS.SETTINGS_UPDATED, this.settings);
+    return this.broadcastState();
+  }
+
+  public async updateColorSettings(next: ColorAppSettings): Promise<BoothSnapshot> {
+    this.colorSettings = saveColorSettings(next);
+    if (this.activePcMode === 'color') {
+      this.configurePrinterFromSettings(this.colorSettings.printer);
+    }
+    if (this.state.phase === 'IDLE' && this.state.boothMode === 'color') {
+      this.state.selectedFilterId =
+        this.colorSettings.layout.defaultFilterId ?? DEFAULT_COLOR_FILTER_ID;
+      this.state.filterIntensity = this.colorSettings.layout.filterIntensity ?? 85;
+      this.state.selectedLayoutId = this.colorSettings.layout.defaultLayoutId;
+      this.state.prepTimerSeconds = this.colorSettings.capture.defaultPrepTimer;
+      this.state.targetPhotoCount = this.colorSettings.capture.photoCount;
+      this.state.aspectRatio = this.colorSettings.capture.aspectRatio;
+    }
+    this.io.emit(SOCKET_EVENTS.COLOR_SETTINGS_UPDATED, this.colorSettings);
     return this.broadcastState();
   }
 
@@ -116,6 +186,7 @@ export class BoothSessionEngine {
       },
       printer: printerService.getStatus(),
       settings: this.settings,
+      colorSettings: this.colorSettings,
       pairing: {
         code: pairing.code,
         localUrls: pairing.localUrls,
@@ -162,9 +233,16 @@ export class BoothSessionEngine {
 
     socket.on(
       SOCKET_EVENTS.CLIENT_REGISTER,
-      async (payload: { role: DeviceRole; isFullscreen?: boolean }) => {
+      async (payload: { role: DeviceRole; isFullscreen?: boolean; boothMode?: BoothMode }) => {
         if (!payload || !['pc', 'phone', 'display'].includes(payload.role)) return;
         this.roles.set(socket.id, payload.role);
+
+        if (payload.role === 'pc') {
+          this.activePcMode = payload.boothMode === 'color' ? 'color' : 'standard';
+          if (this.state.phase === 'IDLE') {
+            this.state = this.createInitialState(this.activePcMode);
+          }
+        }
 
         if (payload.role === 'display') {
           monitorAdapter.registerHeartbeat(socket.id, Boolean(payload.isFullscreen));
@@ -172,7 +250,7 @@ export class BoothSessionEngine {
 
         const snapshot = await this.getSnapshot();
         socket.emit(SOCKET_EVENTS.STATE_SYNC, snapshot);
-        if (payload.role === 'display') {
+        if (payload.role === 'display' || payload.role === 'pc') {
           await this.broadcastState();
         }
       }
@@ -230,8 +308,13 @@ export class BoothSessionEngine {
 
     socket.on(SOCKET_EVENTS.MONITOR_HEARTBEAT, async (payload: { isFullscreen?: boolean }) => {
       if (this.roles.get(socket.id) !== 'display') return;
-      monitorAdapter.registerHeartbeat(socket.id, Boolean(payload?.isFullscreen));
-      await this.broadcastState();
+      const { changed } = monitorAdapter.registerHeartbeatTracked(
+        socket.id,
+        Boolean(payload?.isFullscreen)
+      );
+      if (changed) {
+        await this.broadcastState();
+      }
     });
 
     // Lightweight preview frame relay so /display always renders live camera feed even on single-handle Windows drivers
@@ -241,26 +324,36 @@ export class BoothSessionEngine {
       socket.broadcast.emit(SOCKET_EVENTS.DISPLAY_PREVIEW_FRAME, dataUrl);
     });
 
-    socket.on(SOCKET_EVENTS.SESSION_STARTED, async () => {
+    socket.on(SOCKET_EVENTS.SESSION_STARTED, async (payload?: { boothMode?: BoothMode }) => {
       if (!this.canControl(socket)) return;
       if (this.isCaptureBusy()) return;
       this.clearTimers();
+      const targetMode: BoothMode =
+        payload?.boothMode === 'color'
+          ? 'color'
+          : payload?.boothMode === 'standard'
+            ? 'standard'
+            : this.state.boothMode ?? this.activePcMode;
       this.state = {
-        ...this.createInitialState(),
+        ...this.createInitialState(targetMode),
         phase: 'FILTER_SELECTION',
       };
-      this.io.emit(SOCKET_EVENTS.SESSION_STARTED, { phase: 'FILTER_SELECTION' });
+      this.io.emit(SOCKET_EVENTS.SESSION_STARTED, { phase: 'FILTER_SELECTION', boothMode: targetMode });
       await this.broadcastState();
     });
 
     socket.on(
       SOCKET_EVENTS.FILTER_SELECTED,
-      async (payload: { filterId: FilterId; advance?: boolean }) => {
+      async (payload: { filterId: AnyFilterId; advance?: boolean }) => {
         if (!this.canControl(socket)) return;
         if (this.isCaptureBusy()) return;
-        const filter = getFilterById(payload?.filterId);
+        const activeSettings = this.getActiveCaptureAndLayoutSettings();
+        const filter =
+          this.state.boothMode === 'color'
+            ? getAnyFilterById(payload?.filterId)
+            : getFilterById(payload?.filterId as FilterId);
         this.state.selectedFilterId = filter.id;
-        this.state.targetPhotoCount = Math.max(1, this.settings.capture.photoCount);
+        this.state.targetPhotoCount = Math.max(1, activeSettings.capture.photoCount);
         if (payload?.advance) {
           this.state.phase = 'TIMER_SELECTION';
         }
@@ -384,19 +477,25 @@ export class BoothSessionEngine {
 
     this.clearTimers();
 
+    const activeSettings = this.getActiveCaptureAndLayoutSettings();
+    const isColorMode = this.state.boothMode === 'color';
     const layout = getLayoutById(this.state.selectedLayoutId);
-    const filter = getFilterById(this.state.selectedFilterId);
-    const totalShots = Math.max(1, this.settings.capture.photoCount);
+    const filter = isColorMode
+      ? getAnyFilterById(this.state.selectedFilterId)
+      : getFilterById(this.state.selectedFilterId as FilterId);
+    const totalShots = Math.max(1, activeSettings.capture.photoCount);
     const record = createSessionFolder({
       filterId: filter.id,
       filterName: filter.name,
       filterIntensity: this.state.filterIntensity,
       layoutId: layout.id,
       layoutName: filter.name,
-      eventTitle: this.settings.layout.eventTitle,
-      weddingDate: this.settings.layout.weddingDate,
+      eventTitle: activeSettings.layout.eventTitle,
+      weddingDate: activeSettings.layout.weddingDate,
       prepTimerSeconds: this.state.prepTimerSeconds,
       configuredCount: totalShots,
+      boothMode: isColorMode ? 'color' : 'standard',
+      aspectRatio: isColorMode ? this.colorSettings.capture.aspectRatio : undefined,
     });
 
     this.state.sessionId = record.id;
@@ -405,6 +504,7 @@ export class BoothSessionEngine {
     this.state.capturedThumbnails = [];
     this.state.finalCompositionUrl = null;
     this.state.thermalPrintUrl = null;
+    this.state.printPdfUrl = null;
     this.state.errorMessage = null;
     this.state.shutterActive = false;
 
@@ -472,12 +572,13 @@ export class BoothSessionEngine {
     });
 
     // Clear visual shutter flash after configured duration
+    const activeSettings = this.getActiveCaptureAndLayoutSettings();
     setTimeout(async () => {
       if (this.state.shutterActive) {
         this.state.shutterActive = false;
         await this.broadcastState();
       }
-    }, this.settings.capture.shutterDurationMs);
+    }, activeSettings.capture.shutterDurationMs);
   }
 
   private async handleFrameSubmitted(payload: {
@@ -513,14 +614,15 @@ export class BoothSessionEngine {
         photoMeta: savedMeta,
       });
 
+      const activeSettings = this.getActiveCaptureAndLayoutSettings();
       if (payload.photoIndex < this.state.targetPhotoCount) {
         await this.broadcastState();
-        const interval = Math.max(500, this.settings.capture.intervalMs);
+        const interval = Math.max(500, activeSettings.capture.intervalMs);
         setTimeout(() => {
           if (this.state.sessionId === payload.sessionId && this.state.phase === 'CAPTURING') {
             void this.runCountdownForShot(
               payload.photoIndex + 1,
-              this.settings.capture.shotCountdownSeconds
+              activeSettings.capture.shotCountdownSeconds
             );
           }
         }, interval);
@@ -544,13 +646,18 @@ export class BoothSessionEngine {
     sessionId: string;
     finalDataUrl: string;
     thermalPrintDataUrl?: string;
+    printPdfDataUrl?: string;
     processedFrames?: Array<{ photoId: string; dataUrl: string }>;
   }): Promise<BoothSnapshot> {
-    const printMode = this.settings.printer.printMode;
+    const existingRecord = getSessionRecord(params.sessionId);
+    const activePrinterSettings =
+      existingRecord?.boothMode === 'color' ? this.colorSettings.printer : this.settings.printer;
+    const printMode = activePrinterSettings.printMode;
     const record = saveFinalComposition({
       sessionId: params.sessionId,
       finalDataUrl: params.finalDataUrl,
       thermalPrintDataUrl: params.thermalPrintDataUrl,
+      printPdfDataUrl: params.printPdfDataUrl,
       processedFrames: params.processedFrames,
       printStatus: printMode === 'GALLERY_ONLY' ? 'gallery-only' : 'not-printed',
     });
@@ -563,6 +670,7 @@ export class BoothSessionEngine {
     if (this.state.sessionId === record.id) {
       this.state.finalCompositionUrl = record.finalCompositionUrl ?? null;
       this.state.thermalPrintUrl = record.thermalPrintUrl ?? null;
+      this.state.printPdfUrl = record.printPdfUrl ?? null;
       this.state.lastSavedSessionId = record.id;
     }
 
@@ -576,9 +684,9 @@ export class BoothSessionEngine {
         sessionId: record.id,
         title: `${record.layoutName} — ${record.eventTitle}`,
         imagePath: getFinalCompositionDiskPath(record.id),
-        copies: this.settings.printer.copies,
-        paperWidthMm: this.settings.printer.paperWidthMm,
-        printDensity: this.settings.printer.printDensity,
+        copies: activePrinterSettings.copies,
+        paperWidthMm: activePrinterSettings.paperWidthMm,
+        printDensity: activePrinterSettings.printDensity,
       });
       this.io.emit(SOCKET_EVENTS.PRINTER_PRINT_COMPLETED, job);
       this.io.emit(SOCKET_EVENTS.PRINTER_STATUS, printerService.getStatus());
@@ -588,9 +696,9 @@ export class BoothSessionEngine {
         sessionId: record.id,
         title: `${record.layoutName} — ${record.eventTitle}`,
         imagePath: null,
-        copies: this.settings.printer.copies,
-        paperWidthMm: this.settings.printer.paperWidthMm,
-        printDensity: this.settings.printer.printDensity,
+        copies: activePrinterSettings.copies,
+        paperWidthMm: activePrinterSettings.paperWidthMm,
+        printDensity: activePrinterSettings.printDensity,
       });
     }
 
@@ -618,7 +726,7 @@ export class BoothSessionEngine {
 
   public async resetToIdle(): Promise<BoothSnapshot> {
     this.clearTimers();
-    this.state = this.createInitialState();
+    this.state = this.createInitialState(this.activePcMode);
     this.io.emit(SOCKET_EVENTS.SESSION_RESET, {});
     return this.broadcastState();
   }

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Laptop, Smartphone, Monitor, ArrowRight } from 'lucide-react';
 
 interface RoleChooserProps {
-  onSelectRole: (role: 'pc' | 'phone' | 'display') => void;
+  onSelectRole: (role: 'pc' | 'color' | 'phone' | 'display') => void;
 }
 
 export const RoleChooser: React.FC<RoleChooserProps> = ({ onSelectRole }) => {
@@ -28,8 +28,8 @@ export const RoleChooser: React.FC<RoleChooserProps> = ({ onSelectRole }) => {
         </button>
       </header>
 
-      <main className="max-w-5xl w-full mx-auto my-auto py-12">
-        <div className="max-w-2xl mb-12">
+      <main className="max-w-5xl w-full mx-auto my-auto py-12 ms-fade-in">
+        <div className="max-w-2xl mb-12 ms-slide-up">
           <p className="text-sm text-[#8E2E3B] font-medium mb-3">
             Wireless Wedding Photo Booth System
           </p>
@@ -51,7 +51,7 @@ export const RoleChooser: React.FC<RoleChooserProps> = ({ onSelectRole }) => {
           <button
             type="button"
             onClick={() => onSelectRole('pc')}
-            className={`group text-left p-8 rounded-2xl bg-[#FFFDFD] border transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[240px] ${
+            className={`group text-left p-8 rounded-2xl bg-[#FFFDFD] border ms-btn-press cursor-pointer flex flex-col justify-between min-h-[240px] ${
               !detectedMobile
                 ? 'border-[#8E2E3B]/45 shadow-sm'
                 : 'border-[#4A3436]/12 hover:border-[#8E2E3B]/40'
@@ -84,7 +84,7 @@ export const RoleChooser: React.FC<RoleChooserProps> = ({ onSelectRole }) => {
           <button
             type="button"
             onClick={() => onSelectRole('phone')}
-            className={`group text-left p-8 rounded-2xl bg-[#FFFDFD] border transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[240px] ${
+            className={`group text-left p-8 rounded-2xl bg-[#FFFDFD] border ms-btn-press cursor-pointer flex flex-col justify-between min-h-[240px] ${
               detectedMobile
                 ? 'border-[#8E2E3B]/45 shadow-sm'
                 : 'border-[#4A3436]/12 hover:border-[#8E2E3B]/40'
@@ -118,7 +118,17 @@ export const RoleChooser: React.FC<RoleChooserProps> = ({ onSelectRole }) => {
 
       <footer className="max-w-5xl w-full mx-auto pt-6 border-t border-[#4A3436]/10 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6B5D5E]">
         <span>Local Wi-Fi Photo Booth · No internet required after startup</span>
-        <span>Dedicated Guest Display route: /display</span>
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => onSelectRole('color')}
+            className="hover:text-[#8E2E3B] transition-colors cursor-pointer"
+          >
+            Colour Booth: /color
+          </button>
+          <span aria-hidden="true">·</span>
+          <span>Guest Display: /display</span>
+        </div>
       </footer>
     </div>
   );

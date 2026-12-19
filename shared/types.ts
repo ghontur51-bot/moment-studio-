@@ -16,7 +16,18 @@ export type DeviceConnectionState = 'connected' | 'disconnected' | 'initialising
 
 export type DeviceRole = 'pc' | 'phone' | 'display';
 
-export type FilterCategory = 'signature' | 'monochrome' | 'botanical';
+export type BoothMode = 'standard' | 'color';
+
+export type PhotoAspectRatio =
+  | 'original'
+  | '4:3'
+  | '3:2'
+  | '16:9'
+  | '1:1'
+  | '4:5'
+  | '3:4';
+
+export type FilterCategory = 'signature' | 'monochrome' | 'botanical' | 'color';
 
 export type BotanicalVariant =
   | 'cherry-blossom'
@@ -52,6 +63,30 @@ export type FilterId =
   | 'babys-breath'
   | 'botanical-light';
 
+export type ColorFilterId =
+  | 'soft-portra'
+  | 'golden-hour'
+  | 'rose-cream'
+  | 'korean-pastel'
+  | 'mocha-film'
+  | 'olive-vintage'
+  | 'classic-kodak'
+  | 'editorial-cool'
+  | 'champagne-silk'
+  | 'sunset-peach'
+  | 'botanical-color'
+  | 'faded-summer';
+
+export type AnyFilterId = FilterId | ColorFilterId;
+
+export interface ColorGradingParams {
+  tempWarmth: number; // -0.25..+0.35 warm vs cool shift
+  tintMagenta: number; // -0.20..+0.25 green vs magenta shift
+  saturation: number; // 0.65..1.45 colour saturation multiplier
+  shadowRgb?: [number, number, number]; // lifted shadow tint RGB
+  highlightRgb?: [number, number, number]; // subtle highlight split tone RGB
+}
+
 export interface FilterOpticalParams {
   brightness: number;
   contrast: number;
@@ -69,8 +104,8 @@ export interface FilterOpticalParams {
   botanicalOpacity: number; // 0..1.0 corner botanical layer opacity
 }
 
-export interface FilterDefinition {
-  id: FilterId;
+export interface FilterDefinition<TId extends string = AnyFilterId> {
+  id: TId;
   numberLabel: string;
   name: string;
   category: FilterCategory;
@@ -86,6 +121,7 @@ export interface FilterDefinition {
     hueRotateDeg: number;
   };
   optical: FilterOpticalParams;
+  colorGrading?: ColorGradingParams;
   overlayRgba: string;
   vignetteOpacity: number;
   botanicalVariant?: BotanicalVariant;
@@ -262,6 +298,30 @@ export interface AppSettings {
   };
 }
 
+export interface ColorAppSettings {
+  camera: AppSettings['camera'];
+  capture: AppSettings['capture'] & {
+    aspectRatio: PhotoAspectRatio;
+  };
+  layout: {
+    enabledLayouts: LayoutId[];
+    defaultLayoutId: LayoutId;
+    enabledFilters: AnyFilterId[];
+    defaultFilterId: AnyFilterId;
+    filterIntensity: number;
+    eventTitle: string;
+    weddingDate: string;
+    customLogoDataUrl: string | null;
+  };
+  monitor: AppSettings['monitor'];
+  printer: AppSettings['printer'] & {
+    rotatePrintDeg: 90;
+    paperSize: 'A4';
+  };
+  phone: AppSettings['phone'];
+  general: AppSettings['general'];
+}
+
 export interface CapturedPhotoMeta {
   index: number;
   id: string;
@@ -276,7 +336,9 @@ export interface SessionRecord {
   id: string;
   createdAt: number;
   completedAt?: number;
-  filterId?: FilterId;
+  boothMode?: BoothMode;
+  aspectRatio?: PhotoAspectRatio;
+  filterId?: AnyFilterId;
   filterName?: string;
   filterIntensity?: number;
   layoutId: LayoutId;
@@ -288,13 +350,16 @@ export interface SessionRecord {
   photos: CapturedPhotoMeta[];
   finalCompositionUrl?: string;
   thermalPrintUrl?: string;
+  printPdfUrl?: string;
   printStatus: 'not-printed' | 'gallery-only' | 'printed' | 'failed';
 }
 
 export interface ActiveSessionState {
   sessionId: string | null;
+  boothMode?: BoothMode;
+  aspectRatio?: PhotoAspectRatio;
   phase: SessionPhase;
-  selectedFilterId: FilterId;
+  selectedFilterId: AnyFilterId;
   filterIntensity: number;
   selectedLayoutId: LayoutId;
   prepTimerSeconds: TimerOption;
@@ -305,6 +370,7 @@ export interface ActiveSessionState {
   capturedThumbnails: string[];
   finalCompositionUrl: string | null;
   thermalPrintUrl?: string | null;
+  printPdfUrl?: string | null;
   errorMessage: string | null;
   lastSavedSessionId: string | null;
   shutterActive: boolean;
@@ -326,6 +392,7 @@ export interface BoothSnapshot {
   devices: BoothDeviceStatuses;
   printer: PrinterStatusInfo;
   settings: AppSettings;
+  colorSettings?: ColorAppSettings;
   pairing: Omit<PairingInfo, 'token'> & { tokenPreview: string };
 }
 
@@ -358,4 +425,5 @@ export const SOCKET_EVENTS = {
   MONITOR_HEARTBEAT: 'monitor:heartbeat',
   DISPLAY_PREVIEW_FRAME: 'display:preview-frame',
   SETTINGS_UPDATED: 'settings:updated',
+  COLOR_SETTINGS_UPDATED: 'color:settings:updated',
 } as const;

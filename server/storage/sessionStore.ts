@@ -2,10 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import {
+  AnyFilterId,
   AppSettings,
+  BoothMode,
   CapturedPhotoMeta,
-  FilterId,
   LayoutId,
+  PhotoAspectRatio,
   SessionRecord,
   TimerOption,
 } from '../../shared/types';
@@ -159,8 +161,20 @@ function decodeImageDataUrl(dataUrl: string): { ext: 'png' | 'jpg'; buffer: Buff
   return { ext, buffer };
 }
 
+function decodePdfDataUrl(dataUrl: string): Buffer {
+  const match = /^data:application\/pdf(?:;filename=[^;]+)?;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) {
+    throw new Error('Invalid PDF payload format');
+  }
+  const buffer = Buffer.from(match[1], 'base64');
+  if (buffer.length === 0 || buffer.length > 40 * 1024 * 1024) {
+    throw new Error('PDF size out of permitted bounds');
+  }
+  return buffer;
+}
+
 export function createSessionFolder(params: {
-  filterId: FilterId;
+  filterId: AnyFilterId;
   filterName: string;
   filterIntensity: number;
   layoutId: LayoutId;
@@ -169,6 +183,8 @@ export function createSessionFolder(params: {
   weddingDate: string;
   prepTimerSeconds: TimerOption;
   configuredCount: number;
+  boothMode?: BoothMode;
+  aspectRatio?: PhotoAspectRatio;
 }): SessionRecord {
   ensureStorageDirs();
   const now = Date.now();
@@ -182,6 +198,8 @@ export function createSessionFolder(params: {
   const record: SessionRecord = {
     id,
     createdAt: now,
+    boothMode: params.boothMode,
+    aspectRatio: params.aspectRatio,
     filterId: params.filterId,
     filterName: params.filterName,
     filterIntensity: params.filterIntensity,
@@ -280,6 +298,7 @@ export function saveFinalComposition(params: {
   sessionId: string;
   finalDataUrl: string;
   thermalPrintDataUrl?: string;
+  printPdfDataUrl?: string;
   processedFrames?: Array<{ photoId: string; dataUrl: string }>;
   printStatus: SessionRecord['printStatus'];
 }): SessionRecord {
@@ -318,6 +337,14 @@ export function saveFinalComposition(params: {
     const thermalPath = resolveInsideSessions(params.sessionId, 'final', thermalFilename);
     fs.writeFileSync(thermalPath, thermalDecoded.buffer);
     record.thermalPrintUrl = `/api/storage/sessions/${params.sessionId}/final/${thermalFilename}`;
+  }
+
+  if (params.printPdfDataUrl) {
+    const pdfBuffer = decodePdfDataUrl(params.printPdfDataUrl);
+    const pdfFilename = `a4_print_${ts}.pdf`;
+    const pdfPath = resolveInsideSessions(params.sessionId, 'final', pdfFilename);
+    fs.writeFileSync(pdfPath, pdfBuffer);
+    record.printPdfUrl = `/api/storage/sessions/${params.sessionId}/final/${pdfFilename}`;
   }
 
   record.completedAt = ts;

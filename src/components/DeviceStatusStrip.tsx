@@ -54,7 +54,7 @@ export const DeviceStatusStrip: React.FC<DeviceStatusStripProps> = ({ devices, o
           type="button"
           onClick={() => onDeviceClick?.(item.key)}
           title={item.info.detail || item.info.label}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FFFDFD]/90 backdrop-blur-md border border-[#4A3436]/12 text-xs text-[#2B2324] hover:border-[#8E2E3B]/35 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FFFDFD]/95 border border-[#4A3436]/12 text-xs text-[#2B2324] hover:border-[#8E2E3B]/35 ms-btn-press whitespace-nowrap shrink-0 cursor-pointer"
         >
           <span className="text-[#6B5D5E]">{item.icon}</span>
           <span className="font-medium">{item.name}</span>

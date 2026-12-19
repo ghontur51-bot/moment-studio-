@@ -259,39 +259,38 @@ function renderBabysBreath(): string {
 function renderBotanicalLight(): string {
   return `
     <defs>
-      <filter id="botanical-shadow-blur" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="9" />
-      </filter>
-      <filter id="sunbeam-blur" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="24" />
-      </filter>
       <linearGradient id="sunbeam-grad" x1="0%" y1="0%" x2="80%" y2="85%">
-        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.42" />
-        <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.14" />
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
+        <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.12" />
         <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
       </linearGradient>
+      <radialGradient id="leaf-shadow-grad" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#101012" stop-opacity="0.36" />
+        <stop offset="58%" stop-color="#101012" stop-opacity="0.18" />
+        <stop offset="100%" stop-color="#101012" stop-opacity="0" />
+      </radialGradient>
     </defs>
 
-    <!-- Soft diffused editorial sunlight shafts from top-left -->
-    <g filter="url(#sunbeam-blur)">
+    <!-- Soft diffused editorial sunlight shafts from top-left (gradient-rendered for zero blur lag) -->
+    <g>
       <polygon points="-40,-20 260,-20 520,420 120,460" fill="url(#sunbeam-grad)" />
-      <polygon points="180,-20 390,-20 680,360 440,390" fill="url(#sunbeam-grad)" opacity="0.72" />
+      <polygon points="180,-20 390,-20 680,360 440,390" fill="url(#sunbeam-grad)" opacity="0.68" />
     </g>
 
     <!-- Natural botanical leaf shadow silhouettes draping from top-right & bottom-left -->
-    <g filter="url(#botanical-shadow-blur)" opacity="0.44" fill="#101012">
-      <path d="M 1020,-10 C 940,36 868,84 804,142" stroke="#101012" stroke-width="5" fill="none"/>
-      <ellipse cx="944" cy="48" rx="22" ry="58" transform="rotate(-38 944 48)" />
-      <ellipse cx="888" cy="36" rx="18" ry="50" transform="rotate(-14 888 36)" />
-      <ellipse cx="892" cy="108" rx="20" ry="54" transform="rotate(-68 892 108)" />
-      <ellipse cx="832" cy="96" rx="18" ry="48" transform="rotate(-44 832 96)" />
-      <ellipse cx="964" cy="128" rx="20" ry="56" transform="rotate(-82 964 128)" />
-      <ellipse cx="786" cy="152" rx="15" ry="42" transform="rotate(-52 786 152)" />
+    <g opacity="0.88" fill="url(#leaf-shadow-grad)">
+      <path d="M 1020,-10 C 940,36 868,84 804,142" stroke="#101012" stroke-opacity="0.22" stroke-width="5" fill="none"/>
+      <ellipse cx="944" cy="48" rx="30" ry="70" transform="rotate(-38 944 48)" />
+      <ellipse cx="888" cy="36" rx="25" ry="62" transform="rotate(-14 888 36)" />
+      <ellipse cx="892" cy="108" rx="28" ry="66" transform="rotate(-68 892 108)" />
+      <ellipse cx="832" cy="96" rx="25" ry="60" transform="rotate(-44 832 96)" />
+      <ellipse cx="964" cy="128" rx="28" ry="68" transform="rotate(-82 964 128)" />
+      <ellipse cx="786" cy="152" rx="22" ry="54" transform="rotate(-52 786 152)" />
 
       <!-- Subtle complementary leaf shadow at bottom-left corner -->
-      <ellipse cx="48" cy="708" rx="24" ry="62" transform="rotate(42 48 708)" />
-      <ellipse cx="116" cy="726" rx="19" ry="52" transform="rotate(66 116 726)" />
-      <ellipse cx="32" cy="642" rx="18" ry="50" transform="rotate(24 32 642)" />
+      <ellipse cx="48" cy="708" rx="32" ry="74" transform="rotate(42 48 708)" />
+      <ellipse cx="116" cy="726" rx="26" ry="64" transform="rotate(66 116 726)" />
+      <ellipse cx="32" cy="642" rx="25" ry="62" transform="rotate(24 32 642)" />
     </g>
   `;
 }

@@ -1,7 +1,8 @@
 import { io, Socket } from 'socket.io-client';
-import { DeviceRole, SOCKET_EVENTS } from '../../shared/types';
+import { BoothMode, DeviceRole, SOCKET_EVENTS } from '../../shared/types';
 
 let socketInstance: Socket | null = null;
+let lastConnectHandler: (() => void) | null = null;
 
 export function getSocket(): Socket {
   if (!socketInstance) {
@@ -16,15 +17,26 @@ export function getSocket(): Socket {
   return socketInstance;
 }
 
-export function registerClientRole(role: DeviceRole, isFullscreen = false): Socket {
+export function registerClientRole(
+  role: DeviceRole,
+  isFullscreen = false,
+  boothMode?: BoothMode
+): Socket {
   const socket = getSocket();
   const emitRegister = () => {
-    socket.emit(SOCKET_EVENTS.CLIENT_REGISTER, { role, isFullscreen });
+    socket.emit(SOCKET_EVENTS.CLIENT_REGISTER, {
+      role,
+      isFullscreen,
+      ...(boothMode ? { boothMode } : {}),
+    });
   };
+  if (lastConnectHandler) {
+    socket.off('connect', lastConnectHandler);
+  }
+  lastConnectHandler = emitRegister;
   if (socket.connected) {
     emitRegister();
   }
-  socket.off('connect', emitRegister);
   socket.on('connect', emitRegister);
   return socket;
 }

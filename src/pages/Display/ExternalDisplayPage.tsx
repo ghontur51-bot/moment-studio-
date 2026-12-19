@@ -3,6 +3,7 @@ import { Maximize2, Minimize2, Sparkles, Check } from 'lucide-react';
 import { BoothSnapshot, SOCKET_EVENTS } from '../../../shared/types';
 import {
   buildCssFilterString,
+  getAnyFilterById,
   getFilterById,
 } from '../../../shared/filters';
 import { FilterOpticalOverlayLayers } from '../../components/LiveFilterPreview';
@@ -98,15 +99,15 @@ export const ExternalDisplayPage: React.FC = () => {
     );
   }
 
-  const { session, settings } = snapshot;
-  const activeFilter = getFilterById(session.selectedFilterId);
+  const { session } = snapshot;
+  const isColorMode = session.boothMode === 'color';
+  const settings = isColorMode && snapshot.colorSettings ? snapshot.colorSettings : snapshot.settings;
+  const activeFilter = isColorMode
+    ? getAnyFilterById(session.selectedFilterId)
+    : getFilterById(session.selectedFilterId);
   const applyLiveFilter = session.phase !== 'IDLE';
-  const tIntensity = Math.max(0, Math.min(1, session.filterIntensity / 100));
-  const softBlurPx = (activeFilter.optical.softFocusPx * tIntensity).toFixed(2);
   const cssFilter = applyLiveFilter
-    ? Number(softBlurPx) > 0.05
-      ? `${buildCssFilterString(activeFilter, session.filterIntensity)} blur(${softBlurPx}px)`
-      : buildCssFilterString(activeFilter, session.filterIntensity)
+    ? buildCssFilterString(activeFilter, session.filterIntensity)
     : 'none';
   const scalingClass =
     settings.monitor.previewScaling === 'contain' ? 'object-contain' : 'object-cover';
@@ -157,7 +158,7 @@ export const ExternalDisplayPage: React.FC = () => {
       <button
         type="button"
         onClick={() => void toggleFullscreen()}
-        className="absolute top-5 right-5 z-40 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#2B2324]/55 hover:bg-[#2B2324]/80 backdrop-blur-md text-xs text-white opacity-40 hover:opacity-100 transition-opacity cursor-pointer"
+        className="absolute top-5 right-5 z-40 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#2B2324]/75 hover:bg-[#2B2324]/90 text-xs text-white opacity-40 hover:opacity-100 transition-opacity cursor-pointer"
       >
         {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
         <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
@@ -165,7 +166,7 @@ export const ExternalDisplayPage: React.FC = () => {
 
       {/* Shutter Flash */}
       {session.shutterActive && (
-        <div className="absolute inset-0 z-50 bg-white pointer-events-none" />
+        <div className="absolute inset-0 z-50 bg-white ms-shutter-flash pointer-events-none" />
       )}
 
       {/* IDLE Guest Welcome Overlay */}
@@ -199,7 +200,9 @@ export const ExternalDisplayPage: React.FC = () => {
               Choose Your Look on the Remote
             </h2>
             <p className="text-xs text-[#6B5D5E] mt-1">
-              Previewing live monochrome treatment across 15 curated looks
+              {isColorMode
+                ? 'Previewing live color & monochrome looks across 27 curated treatments'
+                : 'Previewing live monochrome treatment across 15 curated looks'}
             </p>
           </div>
 
@@ -261,21 +264,24 @@ export const ExternalDisplayPage: React.FC = () => {
               <span className="text-sm tracking-[0.35em] uppercase text-[#FFFDFD]/90 mb-2 drop-shadow">
                 {session.countdownLabel}
               </span>
-              <div className="font-serif-editorial text-[190px] md:text-[240px] leading-none font-semibold text-[#FFFDFD] drop-shadow-2xl">
+              <div
+                key={session.countdownValue}
+                className="font-serif-editorial text-[190px] md:text-[240px] leading-none font-semibold text-[#FFFDFD] drop-shadow-2xl ms-countdown-pop"
+              >
                 {session.countdownValue}
               </div>
             </div>
           )}
 
           {session.capturedThumbnails.length > 0 && (
-            <div className="absolute bottom-8 left-8 flex items-center gap-3 p-3 rounded-2xl bg-[#FAF5F5]/92 shadow-xl">
+            <div className="absolute bottom-8 left-8 flex items-center gap-3 p-3 rounded-2xl bg-[#FAF5F5]/95 shadow-xl ms-slide-up">
               {session.capturedThumbnails.map((url, idx) => (
                 <img
                   key={url}
                   src={url}
                   alt={`Captured frame ${idx + 1}`}
                   style={{ filter: cssFilter }}
-                  className="w-24 h-18 object-cover rounded-xl border border-[#4A3436]/15"
+                  className="w-24 h-18 object-cover rounded-xl border border-[#4A3436]/15 ms-scale-in"
                 />
               ))}
             </div>
@@ -285,7 +291,7 @@ export const ExternalDisplayPage: React.FC = () => {
 
       {/* PROCESSING */}
       {session.phase === 'PROCESSING' && (
-        <div className="absolute inset-0 bg-[#2B2324]/60 backdrop-blur-sm flex flex-col items-center justify-center text-center p-8">
+        <div className="absolute inset-0 bg-[#2B2324]/75 flex flex-col items-center justify-center text-center p-8 ms-fade-in">
           <Sparkles className="w-10 h-10 mb-3 animate-pulse text-[#F3EAE9]" />
           <h2 className="font-serif-editorial text-5xl font-semibold">
             Developing Your Photographs
@@ -298,7 +304,7 @@ export const ExternalDisplayPage: React.FC = () => {
 
       {/* SAVED / PRINTING Final Reveal */}
       {(session.phase === 'SAVED' || session.phase === 'PRINTING') && (
-        <div className="absolute inset-0 bg-[#FAF5F5] text-[#2B2324] p-8 md:p-12 flex flex-col md:flex-row items-center justify-center gap-10">
+        <div className="absolute inset-0 bg-[#FAF5F5] text-[#2B2324] p-8 md:p-12 flex flex-col md:flex-row items-center justify-center gap-10 ms-fade-in">
           {session.finalCompositionUrl && (
             <img
               src={session.finalCompositionUrl}
